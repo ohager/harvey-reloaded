@@ -20,6 +20,8 @@ public class TippingService {
 		BOOKED, INVALID_AMOUNT, ABOVE_LIMIT, NO_RECEIVERS, TOO_SMALL, NOT_ENOUGH_BALANCE, ALREADY_BOOKED,
 		/** no welcome tip for users we have seen before */
 		ALREADY_KNOWN,
+		/** a token that users cannot give to each other */
+		EARNED_ONLY,
 		/** there are no welcome tips */
 		OFF
 	}
@@ -36,6 +38,7 @@ public class TippingService {
 	private final Chain signum;
 	private final String botId;
 	private final long welcomeTip;
+	private volatile String earnedOnly;
 
 	/** @param botId pays the welcome tips */
 	public TippingService(Database db, Chain signum, String botId, long welcomeTip) {
@@ -43,6 +46,11 @@ public class TippingService {
 		this.signum = signum;
 		this.botId = botId;
 		this.welcomeTip = welcomeTip;
+	}
+
+	/** @param ticker a token that users can only earn, and not give to each other */
+	public void setEarnedOnly(String ticker) {
+		earnedOnly = ticker;
 	}
 
 	/** @param operationId must be unique, a second tip with the same one is refused */
@@ -134,7 +142,9 @@ public class TippingService {
 		return closed;
 	}
 
-	private static Status checkAmount(Chain chain, long amount) {
+	private Status checkAmount(Chain chain, long amount) {
+		if(chain.getTicker().equals(earnedOnly))
+			return Status.EARNED_ONLY;
 		if(amount <= 0)
 			return Status.INVALID_AMOUNT;
 		return amount > chain.getMaxTip() ? Status.ABOVE_LIMIT : null;

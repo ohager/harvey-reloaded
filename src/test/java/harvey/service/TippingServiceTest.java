@@ -141,4 +141,14 @@ class TippingServiceTest {
 		assertEquals(List.of("7"), closed.stream().map(Drop::id).toList());
 		assertBalances(67, 33, 0);
 	}
+
+	@Test
+	void someTokensCanOnlyBeEarned() throws Exception {
+		service.setEarnedOnly("TRT");
+		assertEquals(Status.EARNED_ONLY, tip(30, BOB));
+		assertEquals(Status.EARNED_ONLY, service.checkRain(ALICE, trt, 30));
+		assertEquals(Status.EARNED_ONLY, service.rain(ALICE, trt, 30, List.of(BOB), TIP).status());
+		assertEquals(Status.EARNED_ONLY, service.startDrop("1", "op", "9", ALICE, trt, 30, 2, 0).status());
+		assertBalances(100, 0, 0);
+	}
 }
