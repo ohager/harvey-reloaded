@@ -76,6 +76,7 @@ class InfoCommandsTest {
 		String terms = ask(create(null, null, 5), "terms").text();
 		assertTrue(terms.contains("(Harvey#1234)") && terms.contains("your Discord account"), terms);
 		assertFalse(terms.contains("Cloudflare"));
+		assertTrue(terms.contains("I count your messages for `!honour`, but never store what you write"), terms);
 		assertTrue(ask(create(null, this::rate, 5), "terms").text().contains("Cloudflare"));
 	}
 

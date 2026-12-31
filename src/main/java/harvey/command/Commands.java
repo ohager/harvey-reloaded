@@ -23,7 +23,7 @@ public class Commands {
 	/** The order in the help */
 	private static final List<Group> GROUPS = List.of(
 			new Group("💰 Your coins", List.of("bal", "deposit", "withdraw", "history", "fees")),
-			new Group("🎁 Share", List.of("tip", "drop", "rain")),
+			new Group("🎁 Share", List.of("tip", "drop", "rain", "honour")),
 			new Group("🌱 Signum", List.of("ask", "swap", "staking", "joke")),
 			new Group("🤖 About me", List.of("help", "terms", "invite")),
 			new Group("📌 Other", List.of()));

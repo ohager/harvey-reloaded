@@ -79,6 +79,7 @@ public class InfoCommands {
 				+ "• **Final:** nothing can be reverted\n"
 				+ "• **Extra safe:** consider Two-Factor authentication for your " + platform.name() + " account\n"
 				+ (usesAi ? "• **Privacy:** your questions to `!ask` are sent to Cloudflare to find and write the answer, without your name\n" : "")
+				+ "• **Activity:** I count your messages for `!honour`, but never store what you write. The reason of an honour is stored\n"
 				+ "\n⚠️ **Beware of impersonators asking for a deposit.** I never send you a deposit message if you don't ask."
 				+ " Always check my name (" + platform.botName() + ") and my BOT badge.")
 				.withFooter("Only keep a balance here that will not hurt you if there is a hack or any other catastrophic event."
