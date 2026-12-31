@@ -4,6 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import harvey.Honour;
 import harvey.Message;
 import harvey.command.Command.Help;
@@ -15,6 +18,7 @@ import harvey.service.HonourService.Status;
 /** The command to honour users that did something great. */
 public class HonourCommands {
 
+	private static final Logger log = LoggerFactory.getLogger(HonourCommands.class);
 	private static final String EXAMPLE = "\n`!honour @user for the great guide`";
 	private static final int MOST_HONOURED = 10;
 
@@ -43,6 +47,9 @@ public class HonourCommands {
 			reply.here(Message.text("You cannot honour someone with a DM, use an open channel"));
 			return;
 		}
+		if(!rules.tokenCommunities().contains(request.community()))
+			// to find the ID for t.mainGroup
+			log.info("no tokens for honours in community {}", request.community());
 		if(!request.unclear().isEmpty()) {
 			answer(request, reply, "I don't know who this is: " + String.join(", ", request.unclear())
 					+ "\nPlease reply to a message of this user instead.");

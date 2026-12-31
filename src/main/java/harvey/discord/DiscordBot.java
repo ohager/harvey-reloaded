@@ -6,16 +6,20 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import javax.annotation.Nonnull;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import harvey.Honour;
 import harvey.command.ActiveUsers;
 import harvey.command.Commands;
 import harvey.command.Drops;
+import harvey.command.Honours;
 import harvey.command.Request;
+import harvey.service.HonourService;
 import harvey.service.TippingService;
 import harvey.service.TippingService.Result;
 import harvey.service.WalletService;
@@ -25,12 +29,16 @@ import net.dv8tion.jda.api.entities.ChannelType;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageType;
+import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.TextChannel;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.guild.member.GuildMemberJoinEvent;
 import net.dv8tion.jda.api.events.interaction.ButtonClickEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 
@@ -47,6 +55,8 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 	private TippingService tipping;
 	private WalletService wallet;
 	private Drops drops;
+	private Honours honours;
+	private HonourService honourService;
 	/** null until everything is ready */
 	private volatile Commands commands;
 
@@ -74,10 +84,12 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 	 *
 	 * @param errors is told where something unexpected happened
 	 */
-	public void start(Commands commands, Drops drops, TippingService tipping, WalletService wallet,
-			BiConsumer<String, Exception> errors) {
+	public void start(Commands commands, Drops drops, Honours honours, HonourService honourService, TippingService tipping,
+			WalletService wallet, BiConsumer<String, Exception> errors) {
 		this.errors = errors;
 		this.drops = drops;
+		this.honours = honours;
+		this.honourService = honourService;
 		this.tipping = tipping;
 		this.wallet = wallet;
 		this.commands = commands;
@@ -92,6 +104,9 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 		if(event.getAuthor().isBot() || commands == null)
 			return;
 		DiscordCommand command = DiscordCommand.parse(event.getMessage().getContentDisplay(), event.getMessage().getContentRaw());
+		MessageType type = event.getMessage().getType();
+		if(!isPrivate && !event.isWebhookMessage() && (type == MessageType.DEFAULT || type == MessageType.INLINE_REPLY))
+			honourService.seen(event.getAuthor().getId(), event.getGuild().getId(), command == null, System.currentTimeMillis());
 		if(command == null)
 			return;
 
@@ -119,14 +134,47 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 
 	@Override
 	public void onButtonClick(@Nonnull ButtonClickEvent event) {
-		if(!event.getComponentId().startsWith(Drops.BUTTON) || event.getUser().isBot() || commands == null)
+		String button = event.getComponentId();
+		boolean isHonour = button.startsWith(Honours.BUTTON);
+		if(!isHonour && !button.startsWith(Drops.BUTTON) || event.getUser().isBot() || commands == null)
 			return;
 		// Discord wants an answer within 3 seconds
 		event.deferEdit().queue(null, error -> log.warn("could not confirm a click: {}", error.toString()));
-		String answer = drops.click(event.getComponentId().substring(Drops.BUTTON.length()), event.getUser().getId(),
-				event.getMessageId());
+		String user = event.getUser().getId();
+		String answer = isHonour ? honours.click(button.substring(Honours.BUTTON.length()), user, event.getMessageId())
+				: drops.click(button.substring(Drops.BUTTON.length()), user, event.getMessageId());
 		event.getHook().sendMessage(answer).setEphemeral(true).queue(null,
 				error -> log.warn("could not answer a click: {}", error.toString()));
+	}
+
+	/**
+	 * Shows on the main server that somebody was honoured. Never throws.
+	 *
+	 * @param role the ID of the role, empty for none
+	 * @param operator is told if it does not work
+	 */
+	public void giveRole(Honour honour, String role, Consumer<String> operator) {
+		if(role.isEmpty() || !honour.community().equals(mainServer))
+			return;
+		Consumer<Throwable> failed = error -> {
+			if(error instanceof ErrorResponseException response && response.getErrorResponse() == ErrorResponse.UNKNOWN_MEMBER)
+				log.info("no role for {}, not on the server anymore", honour.receiver());
+			else {
+				log.warn("could not give {} the role {}: {}", honour.receiver(), role, error.toString());
+				operator.accept("I could not give " + honour.receiver() + " the role from honour.role: " + error.getMessage()
+						+ ". I need the permission Manage Roles, and my own role must be above this one. Please give it by hand.");
+			}
+		};
+		try {
+			Guild guild = jda.getGuildById(mainServer);
+			Role found = guild == null ? null : guild.getRoleById(role);
+			if(found == null)
+				throw new IllegalArgumentException("there is no role " + role + " on the main server");
+			guild.addRoleToMember(honour.receiver(), found).queue(done -> log.info("{} got the role {}", honour.receiver(), role), failed);
+		}
+		catch (RuntimeException e) {
+			failed.accept(e);
+		}
 	}
 
 	@Override
