@@ -214,5 +214,7 @@ class HonoursTest {
 		assertEquals("hi x(http://a.b) c", Honours.clean("**hi** <@5> [x](http://a.b)\n`c`"));
 		assertEquals("a b", Honours.clean(" ~~a~~ ||<b>|| "));
 		assertEquals("", Honours.clean("<@0>"));
+		// removing the stars must not make a name out of it
+		assertEquals("(ben great", Honours.clean("(@*ben* great"));
 	}
 }

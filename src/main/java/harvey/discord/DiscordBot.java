@@ -120,7 +120,8 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 			String user = command.isAsBot() ? jda.getSelfUser().getId() : event.getAuthor().getId();
 			String room = event.getChannel().getId();
 			List<String> mentioned = isPrivate ? List.of()
-					: event.getMessage().getMentionedMembers().stream().map(Member::getId).toList();
+					: DiscordCommand.findNamed(event.getMessage().getMentionedMembers().stream().map(Member::getId).toList(),
+							event.getMessage().getContentRaw());
 			commands.handle(new Request(user, isPrivate ? room : event.getGuild().getId(), room, isPrivate, isAdmin,
 					event.getMessageId(), "discord:" + room + ":" + event.getMessageId(), command.name(), command.args(),
 					command.rawText(), mentioned, List.of(),
@@ -237,6 +238,17 @@ public class DiscordBot extends ListenerAdapter implements ActiveUsers {
 
 	/** @param isAsBot true if the operator wants to use the account of the bot */
 	record DiscordCommand(boolean isAsBot, String name, List<String> args, String rawText) {
+
+		/**
+		 * @param mentioned as Discord reports them, with the author of the message that is replied to
+		 * @param raw the text with the IDs of the users
+		 * @return who is named in the text, or if nobody is, the author of the other message
+		 */
+		static List<String> findNamed(List<String> mentioned, String raw) {
+			List<String> named = mentioned.stream().filter(user -> raw.contains("<@" + user + ">") || raw.contains("<@!" + user + ">"))
+					.toList();
+			return named.isEmpty() ? mentioned : named;
+		}
 
 		/**
 		 * @param text with the names of mentioned users

@@ -29,4 +29,13 @@ class DiscordCommandTest {
 		for (String text : new String[] { "", "!", "hello !bal", "! wow", "?" })
 			assertNull(DiscordCommand.parse(text, text), text);
 	}
+
+	/** Discord also reports the author of the message that is replied to */
+	@Test
+	void prefersThePeopleNamedInTheText() {
+		assertEquals(List.of("2"), DiscordCommand.findNamed(List.of("2", "3"), "!honour <@2> great guide"));
+		assertEquals(List.of("2", "4"), DiscordCommand.findNamed(List.of("3", "2", "4"), "!tip 10 TRT <@!2> <@4>"));
+		assertEquals(List.of("3"), DiscordCommand.findNamed(List.of("3"), "!tip 10 TRT"));
+		assertEquals(List.of(), DiscordCommand.findNamed(List.of(), "!honour top"));
+	}
 }

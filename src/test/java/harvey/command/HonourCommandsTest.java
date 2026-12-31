@@ -154,4 +154,11 @@ class HonourCommandsTest {
 		handle("honour <@7> x", "7");
 		assertEquals("<@1> you can honour 3 people a day, please continue tomorrow.", handle("honour <@8> x", "8"));
 	}
+
+	/** In a reply the author of the other message is mentioned, although the text does not name anybody */
+	@Test
+	void showsTheMostHonouredAlsoInAReply() throws Exception {
+		assertEquals("Nobody yet, be the first to honour someone.", handle("honour top", "2"));
+		assertEquals(List.of(), board.posts);
+	}
 }

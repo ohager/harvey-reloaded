@@ -58,7 +58,7 @@ public class Honours {
 
 	/** @return the reason without anything that would change how our message looks, or mention somebody */
 	static String clean(String reason) {
-		return reason.replaceAll("<[@#][^>]*>", " ").replaceAll("[*`\\[\\]<>|~]", "").replaceAll("\\s+", " ").trim();
+		return reason.replaceAll("<[@#][^>]*>", " ").replaceAll("[*`\\[\\]<>|~@]", "").replaceAll("\\s+", " ").trim();
 	}
 
 	/** @param reason see {@link #clean(String)} */

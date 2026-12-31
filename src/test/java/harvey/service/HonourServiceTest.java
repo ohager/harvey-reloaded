@@ -261,4 +261,13 @@ class HonourServiceTest {
 		assertEquals(1, notices.size());
 		assertTrue(notices.get(0).contains("!bot !deposit HONOUR"), notices.get(0));
 	}
+
+	@Test
+	void theAgeOfAccountsCanBeIgnored() throws Exception {
+		service = new HonourService(db, new HonourRules("HONOUR", Set.of(ROOM), 5, 3, 30, 14, 5, 0), null, "bot", notices::add);
+		service.addMembers("", discord);
+		// like an account on Telegram whose age is unknown
+		discord.created.put("3", Long.MAX_VALUE);
+		assertEquals(Status.DONE, confirm(started("1", "2"), "3").status());
+	}
 }

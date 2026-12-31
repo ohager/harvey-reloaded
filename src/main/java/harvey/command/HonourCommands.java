@@ -55,11 +55,14 @@ public class HonourCommands {
 					+ "\nPlease reply to a message of this user instead.");
 			return;
 		}
+		// in a reply the author of the other message is mentioned, but not named in the text
+		if(request.rawText().trim().equalsIgnoreCase("top")) {
+			showMostHonoured(request, reply);
+			return;
+		}
 		if(request.mentioned().isEmpty()) {
 			if(request.args().isEmpty())
 				showCount(request, reply);
-			else if(request.args().size() == 1 && request.args().get(0).equalsIgnoreCase("top"))
-				showMostHonoured(request, reply);
 			else
 				answer(request, reply, "who is it? Try something like:" + EXAMPLE);
 			return;

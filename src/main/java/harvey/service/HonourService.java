@@ -158,7 +158,7 @@ public class HonourService {
 		Result notYet = checkActivity(honour.community(), user, honour, now);
 		if(notYet != null)
 			return notYet;
-		if(!findMembers(user).isAccountCreatedBefore(user, now - rules.minAccountDays() * DAY_MILLIS))
+		if(rules.minAccountDays() > 0 && !findMembers(user).isAccountCreatedBefore(user, now - rules.minAccountDays() * DAY_MILLIS))
 			return Result.of(Status.ACCOUNT_TOO_NEW, honour);
 
 		boolean isPaid = token != null && rules.tokenCommunities().contains(honour.community());
