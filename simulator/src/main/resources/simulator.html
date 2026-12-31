@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harvey · Chat-Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#214453,transparent 65%),#101e30;min-height:100dvh;color:#192e42;font:15px/1.5 system-ui,sans-serif}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:none;padding:0}button:hover{color:#00766e}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #58caba}button:disabled{opacity:.5}
+header,main{width:min(1140px,94%);margin:auto}header,.row,.bar,.avatar,form,.tabs,.brand{display:flex;align-items:center}header,.bar{justify-content:space-between}header{color:#f3fbff;padding:25px 2px}.brand{gap:12px;font-size:24px;letter-spacing:-1px;font-weight:800}.brand small{letter-spacing:0;font-size:14px;font-weight:500;color:#bad2df;border-left:1px solid #527183;padding-left:14px}
+#bot{width:46px;height:46px}.status{font-size:13px;color:#80efd3;display:flex;align-items:center;gap:8px}.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#15ad8c;box-shadow:0 0 0 4px #15ad8c33}
+main{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;height:clamp(610px,calc(100dvh - 130px),900px)}aside,section{border:1px solid #d9e2e8;background:#fff;border-radius:20px;box-shadow:0 12px 32px #06121f40;overflow:hidden}
+aside{padding:22px;overflow:auto}h2,h3,p{margin:0}h2{font-size:18px;letter-spacing:-.4px}h3,label{display:block;font-size:12px;color:#53677c;font-weight:650;margin:17px 0 8px}
+select{background:white;border:1px solid #d7e0e7;border-radius:10px;padding:9px;width:100%}
+#topics{display:grid;grid-template-columns:1fr 1fr;gap:7px}#topics button,.quick{background:#f4f7fa;border:1px solid #e5ecf1;border-radius:10px;font-size:13px;text-align:left;padding:10px 7px;font-weight:550}#topics button:hover,.quick:hover{background:#e0f6f1;border-color:#8cd9cd}
+.quick{display:block;width:100%;padding:10px 12px;margin:7px 0}.quick code{font-weight:bold;color:#086d68}.hint{color:#617488;font-size:13px;margin-top:16px}
+section{display:flex;flex-direction:column}.bar{padding:17px 21px;gap:8px}.tabs{background:#eef2f6;padding:4px;border-radius:12px}.tabs button{border-radius:9px;padding:7px 16px;font-weight:600;font-size:14px;color:#54677e}.tabs .on{background:white;color:#14364d;box-shadow:0 1px 5px #173a531f}
+#clear{font-size:13px;color:#586e81}#log{background-color:#cfd2d5;background-image:radial-gradient(#b9bdc1 0.85px,transparent 1px);background-size:17px 17px;flex:1;overflow:auto;border-block:1px solid #e5edf2;padding:24px;min-height:0}
+.entry{display:flex;gap:10px;margin-bottom:20px;align-items:start}.mine{flex-direction:row-reverse}.avatar{width:36px;height:36px;flex:none;border-radius:50%;justify-content:center;font-weight:700;color:#725020;background:#ffe1ac}.mine .avatar{background:#d3e9ff;color:#285186}.bubble{max-width:min(84%,560px);padding:12px 16px;background:white;box-shadow:0 2px 5px #173a5309;border:1px solid #e1e9ee;border-radius:4px 16px 16px 16px;overflow-wrap:anywhere}.mine .bubble{background:#dbf6ee;border-color:#c8ece3;border-radius:16px 4px 16px 16px}.bubble b{font-size:13px;color:#08796e}.bubble p{white-space:pre-wrap;margin:3px 0}.bubble button{font-size:12px;color:#47657e;margin-top:5px}.bubble button:hover{text-decoration:underline}.tag{color:#087065;font-size:12px;margin-left:12px}blockquote,#quote{margin:6px 0;border-left:3px solid #27ab99;padding:4px 9px;background:#0d938710;font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+footer{padding:15px 20px}form{gap:9px}form select{width:95px}input{flex:1;min-width:0;border:1px solid #d7e0e7;border-radius:11px;padding:12px}#send{background:#08796e;color:white;width:46px;height:46px;border-radius:12px;font-size:23px}#send:hover{background:#075f59}#quote{display:flex;align-items:center;gap:12px;margin:0 0 12px}#quote[hidden]{display:none}#qtext{flex:1;overflow:hidden;text-overflow:ellipsis}#auto{color:#086d68;font-weight:bold}#error{color:#a32b16}
+@media(max-width:800px){main{grid-template-columns:1fr;height:auto;padding-bottom:20px}section{grid-row:1;height:75dvh;min-height:480px}header{padding:14px 0}.brand small{display:none}#log{padding:14px}.bar,footer{padding:12px}.tabs button{padding:7px 10px}form select{width:75px}#topics{grid-template-columns:repeat(2,1fr)}}
+.options{display:flex;align-items:center;gap:14px;padding:0 20px 12px;flex-wrap:wrap}
+.options label{margin:0;display:flex;align-items:center;gap:6px}
+.options select{width:auto;padding:6px}.options input{accent-color:#08796e}
+.diagnosis{font:12px/1.4 system-ui;color:#50647a;background:#e7edf3;border-radius:8px;padding:6px 10px;margin:-10px auto 18px;width:fit-content;max-width:100%}
+section:has(#diagnostic:not(:checked)) .diagnosis:not(.notice){display:none}
+form select{width:112px}
+@media(max-width:500px){.options{gap:6px;padding:0 10px 8px}.options label{font-size:11px}form select{width:90px}}
+summary{cursor:pointer;font-weight:650;font-size:14px;padding:10px 0;color:#27435c}
+details{border-top:1px solid #e0eaef;margin-top:8px}
+details button.quick{padding:7px 10px;margin:4px 0}
+.bubble .claim{background:#08796e;color:white;padding:8px 14px;border-radius:9px;margin:8px 12px 0 0}
+.bubble .claim:hover{color:white;background:#075f59}
+.bubble a{display:block;color:#086d68}
+.bubble.dm{border:1px solid #aa96db;background:#f6f2ff}
+#clock,.timer{font-size:12px;color:#445970;font-variant-numeric:tabular-nums}
+.timer{display:block;margin-top:6px}
+table{font-size:12px;width:100%;text-align:right;font-variant-numeric:tabular-nums}
+tr>:first-child{text-align:left}
+button:disabled{cursor:not-allowed}
+</style>
+<header><div class="brand"><svg id="bot" viewBox="0 0 48 48" role="img" aria-label="Harvey"><rect width="48" height="48" rx="15" fill="#153046"/><path d="M24 16V9" stroke="#86ebcf" stroke-width="2.6"/><circle cx="24" cy="9" r="3" fill="#86ebcf"/><rect x="6" y="22" width="36" height="9" rx="3" fill="#5acbb8"/><rect x="10" y="15" width="28" height="23" rx="8" fill="#adf5df"/><rect x="14" y="20" width="20" height="11" rx="5" fill="#153046"/><path d="M20 24v3m8-3v3" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>Harvey <small>Chat-Simulator</small></div><span class="status">Nur lokal</span></header>
+<main>
+<aside><h2>Befehle testen</h2>
+<p class="hint">Nur Testguthaben · 1.000 SIGNA und 2.000 TRT pro Konto. Gast startet bei null. Keine echten Adressen eingeben.</p>
+<details open><summary>Testguthaben</summary><table><thead><tr><th>Konto</th><th>SIGNA</th><th>TRT</th></tr></thead><tbody id="balances"></tbody></table></details>
+<div id="tools"></div>
+<details><summary>🎭 Witze und Roasts</summary>
+<label for="lang">Sprache für Witze</label><select id="lang"></select>
+<h3>Witz direkt senden</h3><div id="topics"></div>
+<div id="quick"></div></details>
+<p class="hint">Alle Buchungen und Kurse sind simuliert. Zurücksetzen startet eine neue Sitzung. Private Antworten sind in diesem Testchat sichtbar.</p></aside>
+<section aria-label="Testchat"><div class="bar"><div class="tabs"><button class="on" id="tg">Telegram</button><button id="dc">Discord</button></div><button id="clear">↻ Zurücksetzen</button></div>
+<div class="options"><label>Chattyp <select id="chat"><option value="group">Gruppe</option><option value="direct">Privatchat</option></select></label>
+<label><input type="checkbox" id="diagnostic" checked> Diagnose</label>
+<button id="check" title="Lokalen Kontostand prüfen">Testsaldo /bal</button><span id="clock"></span></div>
+<div id="log" role="log" aria-live="polite"></div>
+<footer><div id="quote" hidden><span id="qtext"></span><button id="auto"></button><button id="cancel" aria-label="Antwort abbrechen">✕</button></div>
+<form><select aria-label="Schreiben als" id="who"><option>Mia</option><option>Luca</option><option>Alex</option><option>Gast</option><option id="admin" value="Admin">Admin</option><option id="anonymous" value="Anonym">Anonym</option><option value="Harvey">Harvey (Bot)</option></select>
+<input id="input" required maxlength="2000" aria-label="Nachricht" autocomplete="off"><button id="send" aria-label="Senden">➤</button></form><div id="error" role="alert"></div></footer>
+</section></main>
+<script>
+const $=id=>document.getElementById(id), log=$('log'), input=$('input'), lang=$('lang');
+const languages=__LANGUAGES__, names=new Intl.DisplayNames(['de'],{type:'language'});
+for(const l of languages)lang.add(new Option(names.of(l)+' · '+l,l));
+lang.value='de';
+let telegram=true,context='',author='',busy=false,session;
+const prefix=()=>telegram?'/':'!';
+const joke=()=>prefix()+'joke '+lang.value;
+function element(parent,tag,text,cls){
+ const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;parent.append(el);return el;
+}
+function quote(text='',sender=''){
+ author=sender;
+ context=text;$('quote').hidden=!text;$('qtext').textContent=text;
+ if(text)input.focus();
+}
+function show(user,text,mine=false,topic='',reply=''){
+ const row=element(log,'div','','entry'+(mine?' mine':''));
+ if(user==='Harvey'){let icon=$('bot').cloneNode(true);icon.removeAttribute('id');icon.classList.add('avatar');row.append(icon)}
+ else element(row,'div',user[0],'avatar');
+ const bubble=element(row,'div','','bubble');
+ if($('chat').value==='direct')bubble.classList.add('dm');
+ element(bubble,'b',user);
+ if(topic)element(bubble,'span','Erkannt · '+topic,'tag');
+ if(reply)element(bubble,'blockquote',reply);
+ element(bubble,'p',text);
+ const btn=element(bubble,'button','↩ Antworten');
+ btn.onclick=()=>quote(bubble.querySelector('p').textContent,user);
+ log.scrollTop=log.scrollHeight;
+ return bubble;
+}
+function tools(){
+ const root=$('tools');root.replaceChildren();
+ function group(title,commands,open=false){
+  const panel=element(root,'details','');panel.open=open;element(panel,'summary',title);
+  for(const cmd of commands){
+   const [label,text]=typeof cmd==='string'?[prefix()+cmd,prefix()+cmd]:cmd;
+   element(panel,'button',label,'quick').onclick=()=>send(text);
+  }
+ }
+ group('💬 Fragen und Hilfe',['help here','ask','ask how does mining work','ask welche Token werden unterstützt','ask jokes','terms',...(telegram?['start']:['invite'])],true);
+ group('💰 Wallet und Verlauf',['bal here','history','fees','deposit SIGNA','withdraw DEMO 10 SIGNA',['Einzahlung +100 SIGNA','~deposit 100 SIGNA'],['Einzahlung +500 TRT','~deposit 500 TRT']]);
+ group('🎁 Verteilen',['tip 10 SIGNA @Luca','tip 5 TRT @Mia @Alex','drop 30 SIGNA 2',...(!telegram?['rain 30 SIGNA 100',['Willkommensbonus','~welcome']]:[]),['Testzeit +1 Stunde','~advance']]);
+ group('🌱 Kurse und Staking',['swap','swap 10 SIGNA for TRT','staking','staking 1000 TRT']);
+ if(!telegram){
+  group('🔧 Admin · nur privat',['help','total','userbal 1','topusers SIGNA 3','give 1 10 SIGNA','height','excess','excessfix','bot !balance','dump','shutdown']);
+  root.lastChild.id='operator';
+  element(root.lastChild,'p','Als Admin im Privatchat testen. Mia = 1, Luca = 2, Alex = 3, Admin = 4, Gast = 5, Harvey = 9.','hint');
+ }
+}
+function controls(){
+ const group=telegram&&$('chat').value==='group';
+ if(!group&&$('who').value==='Anonym')$('who').value='Mia';
+ $('anonymous').disabled=$('anonymous').hidden=!group;
+ if(telegram&&$('who').value==='Admin')$('who').value='Mia';
+ $('admin').disabled=$('admin').hidden=telegram;
+ $('check').textContent='Testsaldo '+prefix()+'bal';
+ if($('tools').dataset.prefix!==prefix()){
+  tools();$('tools').dataset.prefix=prefix();
+ }
+ $('tg').classList.toggle('on',telegram);$('dc').classList.toggle('on',!telegram);
+ $('auto').textContent=joke()+' auto';
+ input.placeholder='Nachricht oder '+prefix()+'joke auto';
+ $('topics').replaceChildren();$('quick').replaceChildren();
+ for(const [key,label] of Object.entries({'':'🎲 Zufall',mining:'⛏️ Mining',trading:'📈 Trading',smart:'📜 Smart',blockchain:'🔗 Blockchain',harvey:'🤖 Harvey',insider:'💎 Insider',roast:'🔥 Roast'})){
+  element($('topics'),'button',label).onclick=()=>send((joke()+' '+key).trim());
+ }
+ for(const cmd of [joke()+' auto',prefix()+'roastme '+lang.value,prefix()+'joke help']){
+  const b=element($('quick'),'button','','quick');element(b,'code',cmd);b.onclick=()=>send(cmd);
+ }
+}
+const rooms=new Map(),cards=new Map();
+let room='',offset=0,nextSync=0;
+function permissions(){
+ const panel=$('operator');
+ if(!panel)return;
+ const locked=$('who').value!=='Admin'||$('chat').value!=='direct';
+ for(const b of panel.querySelectorAll('button')){
+  b.disabled=locked&&b.textContent!=='!help';
+  b.title=b.disabled?'Nur als Admin im Privatchat verfügbar':'';
+ }
+}
+function enter(){
+ permissions();
+ const direct=$('chat').value==='direct',key=prefix()+(direct?$('who').value:'group');
+ if(key===room)return;
+ if(room)rooms.set(room,Array.from(log.childNodes));
+ room=key;quote();input.value='';$('balances').replaceChildren();
+ log.replaceChildren(...(rooms.get(key)||[]));
+ if(!log.childNodes.length){
+  if(direct)show('Harvey','🔒 Privatchat mit '+$('who').value);
+  else samples();
+ }
+ log.scrollTop=log.scrollHeight;
+ send('~sync');
+}
+function tick(){
+ const now=Date.now()+offset;
+ $('clock').textContent='Testzeit · '+new Date(now).toLocaleTimeString('de-DE',{timeZone:'UTC'})+' UTC';
+ for(const card of cards.values()){
+  const left=Math.max(0,Math.ceil((card.expires-now)/1000));
+  card.timer.textContent=left?'Noch '+Math.floor(left/60)+' min '+left%60+' s':'Abgelaufen';
+  card.button.disabled=!left;
+  if(!left&&!busy&&Date.now()>nextSync){nextSync=Date.now()+5000;send('~sync')}
+ }
+}
+function refresh(answer){
+ offset=answer.now-Date.now();
+ $('balances').replaceChildren();
+ for(const b of answer.balances){
+  const row=element($('balances'),'tr','');
+  for(const value of [b.user,b.signa,b.trt])element(row,'td',value);
+ }
+ for(const update of answer.updates){
+  if(update.id===answer.drop){
+   const bubble=show('Harvey',update.text);
+   const timer=element(bubble,'span','','timer');
+   const button=element(bubble,'button','🎁 Anteil holen','claim');
+   button.onclick=()=>send('~claim '+update.id);
+   cards.set(update.id,{bubble,timer,button,expires:update.expires});
+  }
+  const card=cards.get(update.id);
+  if(!card)continue;
+  card.bubble.querySelector('p').textContent=update.text;
+  if(!update.open){card.button.remove();card.timer.remove();cards.delete(update.id)}
+ }
+ tick();
+}
+function reset(){
+ if(busy)return;
+ session=crypto.randomUUID();
+ rooms.clear();cards.clear();room='';enter();
+}
+function samples(){
+ show('Harvey','Teste eine FAQ-Frage mit '+prefix()+'ask mining oder verteile mit '+prefix()+'drop 30 SIGNA 2 Testguthaben. Wechsle unten zu Luca und klicke auf „Anteil holen“.');
+ show('Luca','Noch zwei Festplatten für den Mining Pool bestellt. Jetzt fehlt nur noch ein SATA-Port.');
+ show('Alex','Der SmartC Compiler meldet einen Fehler im Vertrag. Wer kennt sich mit Debugging aus?');
+ log.scrollTop=0;
+}
+async function send(text){
+ if(busy||!text.trim())return;
+ const user=$('who').value,reply=context,sender=author;
+ if(text[0]===(telegram?'!':'/')){$('error').textContent='Bitte verwende '+prefix()+' oder wechsle den Chatmodus.';return}
+ busy=true;$('send').disabled=true;$('error').textContent='';
+ const sync=text==='~sync';
+ if(!sync){show(user,text,true,'',reply);quote()}
+ for(const id of ['tg','dc','who','chat'])$(id).disabled=true;
+ if(text===input.value.trim())input.value='';
+ try{
+ const direct=$('chat').value==='direct';
+ const res=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user,text,context:reply,author:sender,telegram,direct,session})});
+ if(!res.ok){$('error').textContent='Eingabe prüfen oder Sitzung zurücksetzen.';return}
+ const answer=await res.json();
+ refresh(answer);
+ if(sync)return;
+ if(answer.privateText){
+  const dm=show('Harvey',answer.privateText);
+  dm.classList.add('dm');
+  dm.querySelector('b').textContent='🔒 Harvey · Privat an '+user;
+  if(!direct)dm.querySelector('button').remove();
+ }
+ if(answer.text){
+  const bubble=show('Harvey',answer.text,false,answer.topic);
+  if(answer.archive){
+   const link=element(bubble,'a','Testdaten herunterladen');
+   link.href='data:application/zip;base64,'+answer.archive;link.download='demo.sql.zip';
+  }
+ }
+ if(text.startsWith(prefix())||text.startsWith('~'))element(log,'div',text.split(/\s/)[0]+' · '+answer.diagnostic,(answer.text||answer.privateText||answer.drop)&&!answer.diagnostic.includes('Abgelehnt')?'diagnosis':'diagnosis notice');
+ log.scrollTop=log.scrollHeight;
+ }catch{$('error').textContent='Keine Antwort. Prüfe, ob der lokale Simulator läuft.'}
+ finally{busy=false;
+  for(const id of ['tg','dc','who','chat','send'])$(id).disabled=false;
+  if(!sync)input.focus()}
+}
+$('tg').onclick=()=>{telegram=true;controls();enter()};$('dc').onclick=()=>{telegram=false;controls();enter()};
+$('chat').onchange=()=>{controls();enter()};$('check').onclick=()=>send(prefix()+'bal');
+$('clear').onclick=reset;$('cancel').onclick=()=>quote();$('auto').onclick=()=>send(joke()+' auto');
+lang.onchange=controls;document.querySelector('form').onsubmit=e=>{e.preventDefault();send(input.value.trim())};
+$('who').onchange=enter;
+controls();reset();setInterval(tick,1000);
+</script></html>

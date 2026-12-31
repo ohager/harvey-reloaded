@@ -14,6 +14,10 @@ java -jar build/libs/harvey.jar
 
 `config.properties` and the database `db/` are read from the current folder. `./gradlew test` runs the tests.
 
+### Local chat simulator
+
+Run `./gradlew simulate` from the repository root to try Harvey’s commands with a local FAQ, simulated balances, clickable drops and Discord admin controls. No bot token or real wallet is needed. See the [simulator guide](simulator/README.md) for Windows instructions, examples and limits.
+
 ### Try a branch with the staging bot
 
 `deploy/staging.sh` runs any branch in a worktree of its own, next to this folder in `harvey-reloaded-staging/`:
