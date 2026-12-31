@@ -73,7 +73,7 @@ class TipReceivers {
 	}
 
 	/** In groups with topics, each message seems to be a reply to the notice that the topic was created. */
-	private static boolean hasContent(Message message) {
+	static boolean hasContent(Message message) {
 		return message.hasText() || message.getCaption() != null || message.hasPhoto() || message.hasSticker()
 				|| message.hasVoice() || message.hasVideo() || message.hasVideoNote() || message.hasAudio()
 				|| message.hasDocument() || message.hasAnimation() || message.hasPoll() || message.hasLocation();

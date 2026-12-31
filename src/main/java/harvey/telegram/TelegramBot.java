@@ -16,14 +16,17 @@ import harvey.command.ButtonBoard;
 import harvey.command.Commands;
 import harvey.command.DropBoard;
 import harvey.command.Drops;
+import harvey.command.Honours;
 import harvey.command.PlatformInfo;
+import harvey.service.HonourService;
+import harvey.service.Members;
 
 /** Harvey on Telegram. */
 public class TelegramBot {
 
 	/** Written with a slash in messages. All others, like !rain, are only on Discord */
 	private static final Set<String> COMMANDS = Set.of("deposit", "bal", "balance", "tip", "drop", "withdraw", "ask", "joke", "roastme", "history",
-			"swap", "staking", "fees", "terms", "help");
+			"swap", "staking", "fees", "terms", "help", "honour", "honor");
 
 	private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 
@@ -84,6 +87,10 @@ public class TelegramBot {
 		return buttonBoard;
 	}
 
+	public Members getMembers() {
+		return new TelegramMembers(client, Long.parseLong(botId), AccountAge.load());
+	}
+
 	public PlatformInfo getInfo() {
 		return new PlatformInfo("Telegram", "@" + username, null, true,
 				"Please [open our private chat](https://t.me/" + username + "?start=hi), press Start and try again.");
@@ -94,8 +101,9 @@ public class TelegramBot {
 	 *
 	 * @param errors is told where something unexpected happened
 	 */
-	public void start(Commands commands, Drops drops, BiConsumer<String, Exception> errors) {
-		TelegramUpdates updates = new TelegramUpdates(db, client, messenger, commands, drops,
+	public void start(Commands commands, Drops drops, Honours honours, HonourService honourService,
+			BiConsumer<String, Exception> errors) {
+		TelegramUpdates updates = new TelegramUpdates(db, client, messenger, commands, drops, honours, honourService,
 				new TipReceivers(db, client::getUsername), username, botId, errors, Instant::now);
 		polling = new TelegramPolling(client::getUpdates, updates::handle, Instant::now);
 		new Thread(polling, "Telegram updates").start();

@@ -26,7 +26,7 @@ class TelegramJokeTest {
 		try(var sender = Executors.newSingleThreadScheduledExecutor()) {
 			var messenger = new TelegramMessenger(api, new TelegramMarkup(Set.of("roastme"), id -> null), sender);
 			var commands = new Commands(InfoCommands.jokeCommands(new Jokes(new Random(42))));
-			var handler = new TelegramUpdates(db, api, messenger, commands, null, new TipReceivers(db, api::getUsername),
+			var handler = new TelegramUpdates(db, api, messenger, commands, null, null, null, new TipReceivers(db, api::getUsername),
 					"HarveyBot", "555", (where, error) -> { throw new AssertionError(where, error); },
 					() -> Instant.ofEpochSecond(1462015105));
 			var message = Updates.message(-100123, Updates.user(1087968824, "GroupAnonymousBot", true), "/roastme de");
@@ -52,7 +52,7 @@ class TelegramJokeTest {
 			for(String command : new String[]{"/joke auto", "/joke mining", "/joke@HarveyBot de auto", "/joke de mining"}) {
 				var commands = new Commands(InfoCommands.create(platform, null, null, null, null, null, null, null,
 						new Jokes(new Random(42))));
-				var handler = new TelegramUpdates(db, api, messenger, commands, null, new TipReceivers(db, api::getUsername),
+				var handler = new TelegramUpdates(db, api, messenger, commands, null, null, null, new TipReceivers(db, api::getUsername),
 						"HarveyBot", "555", (where, error) -> { throw new AssertionError(where, error); },
 						() -> Instant.ofEpochSecond(1462015105));
 				var message = Updates.message(-100123, Updates.user(1, "alice", false), command);

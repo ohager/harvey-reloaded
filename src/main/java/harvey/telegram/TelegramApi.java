@@ -22,4 +22,6 @@ interface TelegramApi {
 
 	/** @return the current username, empty if there is none, null if the user is not in this chat */
 	String getUsername(long chat, long user) throws TelegramApiException;
+
+	boolean isAdmin(long chat, long user) throws TelegramApiException;
 }

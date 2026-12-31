@@ -184,4 +184,10 @@ class TelegramClient extends TelegramLongPollingBot implements TelegramApi {
 		String name = member.getUser().getUserName();
 		return name == null ? "" : name;
 	}
+
+	@Override
+	public boolean isAdmin(long chat, long user) throws TelegramApiException {
+		String status = execute(new GetChatMember(String.valueOf(chat), user)).getStatus();
+		return status.equals("creator") || status.equals("administrator");
+	}
 }

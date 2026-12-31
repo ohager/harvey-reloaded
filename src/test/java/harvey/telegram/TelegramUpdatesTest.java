@@ -31,7 +31,10 @@ import harvey.FakeChain;
 import harvey.command.Command;
 import harvey.command.Commands;
 import harvey.command.Drops;
+import harvey.command.Honours;
 import harvey.command.Request;
+import harvey.service.HonourRules;
+import harvey.service.HonourService;
 import harvey.service.TippingService;
 import harvey.service.WalletService;
 
@@ -39,6 +42,7 @@ class TelegramUpdatesTest {
 
 	private static final long GROUP = -100123;
 	private static final String DROP = "t:-100123:7";
+	private static final long HONOURED = 1798700000000L;
 	private static final User ALICE = user(1, "alice", false);
 
 	@TempDir
@@ -52,6 +56,8 @@ class TelegramUpdatesTest {
 	private Instant now = Instant.ofEpochSecond(1462015105);
 	private Database db;
 	private Drops drops;
+	private Honours honours;
+	private HonourService honourService;
 	private TelegramUpdates updates;
 	private int nextUpdate = 1000;
 
@@ -64,6 +70,13 @@ class TelegramUpdatesTest {
 		drops.addBoard("t:", new TelegramDropBoard(messenger, api, new TelegramMarkup(Set.of("bal"), id -> null), sender));
 		assertEquals(TippingService.Status.BOOKED,
 				drops.start(DROP, "t:-100123:1:7:drop", "-100123", "t.1", trt, 40, 2).status());
+		HonourRules rules = new HonourRules("HONOUR", Set.of("-100123"), 1, 3, 30, 0, 1, 365);
+		honourService = new HonourService(db, rules, null, "9", text -> {
+		});
+		honourService.addMembers("t.", new TelegramMembers(api, 555, AccountAge.load()));
+		honours = new Honours(honourService, rules, () -> HONOURED, honour -> {
+		});
+		honours.addBoard("t:", new TelegramButtonBoard(messenger, api, new TelegramMarkup(Set.of("bal"), id -> null), sender));
 		updates = create();
 	}
 
@@ -84,7 +97,7 @@ class TelegramUpdatesTest {
 					requests.add(request);
 					throw new IllegalStateException("broken");
 				}, "fail")));
-		return new TelegramUpdates(db, api, messenger, commands, drops, new TipReceivers(db, api::getUsername), "HarveyBot", botId,
+		return new TelegramUpdates(db, api, messenger, commands, drops, honours, honourService, new TipReceivers(db, api::getUsername), "HarveyBot", botId,
 				(where, e) -> errors.add(where + ": " + e.getMessage()), () -> now);
 	}
 
@@ -287,5 +300,72 @@ class TelegramUpdatesTest {
 		click(bob, GROUP, "drop:175928847299117063");
 		assertEquals(List.of("c: null", "c: null", "c: null"), api.answers);
 		assertEquals(0, db.getBalance("t.2", "TRT"));
+	}
+
+	private Integer countMessages(int user) throws Exception {
+		Database.Activity activity = db.getActivity("t." + user, String.valueOf(GROUP));
+		return activity == null ? null : activity.messages();
+	}
+
+	@Test
+	void countsMessagesInGroups() throws Exception {
+		handle(message(GROUP, ALICE, "hello"));
+		assertEquals(new Database.Activity(1462015105000L, 1), db.getActivity("t.1", "-100123"));
+		Message photo = message(GROUP, user(2, "bob", false), null);
+		photo.setCaption("look");
+		handle(photo);
+		assertEquals(1, countMessages(2));
+	}
+
+	@Test
+	void doesNotCountEverything() throws Exception {
+		handle(message(GROUP, ALICE, "/bal"));
+		handle(message(GROUP, user(2, "bob", false), "/unknown@OtherBot"));
+		// like the notice that somebody joined
+		handle(message(GROUP, user(3, "carol", false), null));
+		assertEquals(List.of(0, 0, 0), List.of(countMessages(1), countMessages(2), countMessages(3)));
+		handle(message(4, user(4, "dave", false), "a private message"));
+		assertNull(db.getActivity("t.4", "4"));
+		handle(anonymous("hello"));
+		assertNull(db.getActivity("t." + GROUP, "-100123"));
+	}
+
+	private void startHonour() throws Exception {
+		handle(message(GROUP, ALICE, "hello"));
+		handle(message(GROUP, user(3, "carol", false), "hello"));
+		assertEquals(HonourService.Status.DONE,
+				honours.start(DROP, "op", "-100123", "-100123", "t.1", "t.2", "guide").status());
+	}
+
+	@Test
+	void confirmsAnHonourWithAClick() throws Exception {
+		startHonour();
+		click(user(2, "bob", false), GROUP, "honour:" + DROP);
+		click(user(3, "carol", false), GROUP, "honour:" + DROP);
+		assertEquals(List.of("c: This one is about you, or from you. Let the others decide.",
+				"c: Thanks, that was the last one needed!"), api.answers);
+		assertEquals(List.of("t.3"), honourService.get(DROP).confirmations());
+		// a click only shows that somebody is there
+		assertEquals(0, countMessages(2));
+	}
+
+	@Test
+	void ignoresClicksThatDoNotBelongToTheHonour() throws Exception {
+		startHonour();
+		click(user(3, "carol", false), 3, "honour:" + DROP);
+		click(user(3, "carol", false), GROUP - 1, "honour:" + DROP);
+		assertEquals(List.of("c: null", "c: null"), api.answers);
+		assertEquals(List.of(), honourService.get(DROP).confirmations());
+	}
+
+	@Test
+	void needsToBeAnAdminToHonour() throws Exception {
+		TelegramMembers members = new TelegramMembers(api, 555, AccountAge.load());
+		assertTrue(members.seesAllMessages("-100123"));
+		api.isAdmin = false;
+		assertEquals(false, members.seesAllMessages("-100123"));
+		api.isAdmin = true;
+		api.problems.add(FakeApi.error(500, null));
+		assertEquals(false, members.seesAllMessages("-100123"));
 	}
 }

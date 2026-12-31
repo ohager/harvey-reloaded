@@ -69,4 +69,12 @@ class FakeApi implements TelegramApi {
 	public String getUsername(long chat, long user) {
 		return null;
 	}
+
+	boolean isAdmin = true;
+
+	@Override
+	public boolean isAdmin(long chat, long user) throws TelegramApiException {
+		fail();
+		return isAdmin;
+	}
 }

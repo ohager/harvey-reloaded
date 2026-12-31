@@ -121,6 +121,10 @@ public class Main {
 		Honours honours = new Honours(honourService, honourRules, System::currentTimeMillis,
 				honour -> discord.giveRole(honour, honourRole, monitor::addNotice));
 		honours.addBoard("", discordBoard);
+		if(telegram != null) {
+			honourService.addMembers("t.", telegram.getMembers());
+			honours.addBoard("t:", telegram.getButtonBoard());
+		}
 
 		BiConsumer<String, Exception> errors = (where, e) -> reportError(where, e, monitor, messenger, admin);
 
@@ -150,7 +154,8 @@ public class Main {
 			telegramCommands.addAll(InfoCommands.create(telegramInfo, wallet, swapInfo, stakingInfo,
 					loadFaq(conf, withdrawFee, telegramAdmin.isEmpty() ? "the operator of this bot" : telegramAdmin),
 					clef, textModel, askLimit, jokes));
-			telegram.start(new Commands(telegramCommands), drops, errors);
+			telegramCommands.addAll(HonourCommands.create(honours, honourService, honourRules));
+			telegram.start(new Commands(telegramCommands), drops, honours, honourService, errors);
 			monitor.addCheck("Telegram connection", 10, telegram::findConnectionProblem);
 		}
 		monitor.start();
