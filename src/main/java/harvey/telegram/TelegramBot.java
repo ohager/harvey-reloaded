@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import harvey.Database;
 import harvey.Messenger;
+import harvey.command.ButtonBoard;
 import harvey.command.Commands;
 import harvey.command.DropBoard;
 import harvey.command.Drops;
@@ -30,7 +31,7 @@ public class TelegramBot {
 	private final String username;
 	private final TelegramClient client;
 	private final TelegramMessenger messenger;
-	private final DropBoard dropBoard;
+	private final TelegramButtonBoard buttonBoard;
 	private final String botId;
 	private volatile TelegramPolling polling;
 
@@ -47,7 +48,7 @@ public class TelegramBot {
 			return thread;
 		});
 		messenger = new TelegramMessenger(client, markup, sender);
-		dropBoard = new TelegramDropBoard(messenger, client, markup, sender);
+		buttonBoard = new TelegramButtonBoard(messenger, client, markup, sender);
 	}
 
 	/** @return null if Telegram is not set up */
@@ -76,7 +77,11 @@ public class TelegramBot {
 	}
 
 	public DropBoard getDropBoard() {
-		return dropBoard;
+		return new TelegramDropBoard(buttonBoard);
+	}
+
+	public ButtonBoard getButtonBoard() {
+		return buttonBoard;
 	}
 
 	public PlatformInfo getInfo() {

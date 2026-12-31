@@ -36,6 +36,11 @@ public class Drops {
 		this.clock = clock;
 	}
 
+	public static ButtonPost toPost(Drop drop) {
+		return new ButtonPost(drop.id(), drop.channel(), drop.message(), drop.receivers().size(), drop.isOpen(), BUTTON_TEXT,
+				BUTTON + drop.id());
+	}
+
 	/** @param idPrefix drops whose ID starts with it are shown there, the longest one wins */
 	public synchronized void addBoard(String idPrefix, DropBoard board) {
 		boards.put(idPrefix, board);

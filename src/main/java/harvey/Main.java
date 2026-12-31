@@ -31,6 +31,7 @@ import harvey.command.PlatformInfo;
 import harvey.command.TippingCommands;
 import harvey.command.WalletCommands;
 import harvey.discord.DiscordBot;
+import harvey.discord.DiscordButtonBoard;
 import harvey.discord.DiscordDropBoard;
 import harvey.discord.DiscordMessenger;
 import harvey.service.AdminService;
@@ -97,7 +98,8 @@ public class Main {
 		TippingService tipping = new TippingService(db, signum, discordId, Long.parseLong(conf.getProperty("welcomeTip", "0")));
 		AdminService adminService = new AdminService(db, wallet, discordId, databaseFolder);
 		Drops drops = new Drops(tipping, wallet, System::currentTimeMillis);
-		drops.addBoard("", new DiscordDropBoard(jda));
+		DiscordButtonBoard discordBoard = new DiscordButtonBoard(jda);
+		drops.addBoard("", new DiscordDropBoard(discordBoard));
 		if(telegram != null)
 			drops.addBoard("t:", telegram.getDropBoard());
 
