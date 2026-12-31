@@ -288,6 +288,14 @@ class FaqTest {
 	}
 
 	@Test
+	void findsHowToHonourSomeone() throws Exception {
+		Faq included = Faq.load(null, VALUES);
+		for (String question : new String[] { "how can I praise someone", "wie kann ich jemanden ehren", "what is the honour token",
+				"was bedeutet die rolle honoured member" })
+			assertEquals("honour", included.findTopic(question), question);
+	}
+
+	@Test
 	void findsJokeInstructionsInBothLanguages() throws Exception {
 		Faq included = Faq.load(null, VALUES);
 		for(String question : new String[] { "tell me a joke", "How do I get a joke?", "How does joke auto work?",
