@@ -26,7 +26,7 @@ class HonourServiceTest {
 
 	private static final long DAY = 24 * 60 * 60_000L;
 	private static final String ROOM = "8";
-	private static final HonourRules RULES = new HonourRules("HONOUR", Set.of(ROOM), 5, 3, 30, 14, 50, 365);
+	private static final HonourRules RULES = new HonourRules("HONOUR", Set.of(ROOM), 5, 3, 30, 14, 5, 365);
 
 	private static class FakeMembers implements Members {
 		final Map<String, Long> joined = new HashMap<>();
@@ -71,7 +71,7 @@ class HonourServiceTest {
 		db.changeBalance("bot", "HONOUR", 10);
 		service = create(new FakeChain(db, "HONOUR"));
 		for (int user = 1; user <= 9; user++)
-			addMember(String.valueOf(user), ROOM, 14, 50);
+			addMember(String.valueOf(user), ROOM, 14, 5);
 	}
 
 	private HonourService create(Chain token) {
@@ -130,16 +130,16 @@ class HonourServiceTest {
 
 	@Test
 	void needsTimeAndMessages() throws Exception {
-		addMember("20", ROOM, 13, 50);
-		addMember("21", ROOM, 14, 49);
+		addMember("20", ROOM, 13, 5);
+		addMember("21", ROOM, 14, 4);
 		assertEquals(new Result(Status.NOT_YET, null, 1, 0, 0), start("20", "2"));
 		assertEquals(new Result(Status.NOT_YET, null, 0, 1, 0), start("21", "2"));
-		assertEquals(new Result(Status.NOT_YET, null, 14, 50, 0), start("22", "2"));
+		assertEquals(new Result(Status.NOT_YET, null, 14, 5, 0), start("22", "2"));
 	}
 
 	@Test
 	void prefersTheTimeOfJoining() throws Exception {
-		addMember("20", ROOM, 1, 50);
+		addMember("20", ROOM, 1, 5);
 		discord.joined.put("20", now - 14 * DAY);
 		assertEquals(Status.DONE, start("20", "2").status());
 		discord.joined.put("1", now - 13 * DAY);
@@ -163,7 +163,7 @@ class HonourServiceTest {
 		long confirmed = now;
 		now += 29 * DAY;
 		assertEquals(new Result(Status.TOO_EARLY, null, 0, 0, confirmed + 30 * DAY), start("3", "2"));
-		addMember("3", "7", 14, 50);
+		addMember("3", "7", 14, 5);
 		assertEquals(Status.DONE, start("7", "3", "2").status());
 		now += DAY;
 		assertEquals(Status.DONE, start("3", "2").status());
@@ -178,6 +178,16 @@ class HonourServiceTest {
 		assertEquals(List.of(honour.id()), service.endExpired(now).stream().map(Honour::id).toList());
 		assertEquals(Honour.State.ENDED, service.get(honour.id()).state());
 		assertEquals(Status.DONE, start("1", "2").status());
+	}
+
+	/** Otherwise nobody would update the message of the old one */
+	@Test
+	void leavesTheEndOfAnOldOneToEndExpired() throws Exception {
+		Honour old = started("1", "2");
+		now += 3 * DAY;
+		Honour next = started("3", "2");
+		assertEquals(next, start("4", "2").honour());
+		assertEquals(List.of(old.id()), service.endExpired(now).stream().map(Honour::id).toList());
 	}
 
 	@Test
@@ -227,7 +237,7 @@ class HonourServiceTest {
 	@Test
 	void noTokenInOtherCommunities() throws Exception {
 		for (int user = 1; user <= 9; user++)
-			addMember(String.valueOf(user), "7", 14, 50);
+			addMember(String.valueOf(user), "7", 14, 5);
 		Result last = confirm(start("7", "1", "2").honour(), "3", "4", "5", "6", "7");
 		assertEquals(Status.CONFIRMED, last.status());
 		assertFalse(last.honour().hasToken());

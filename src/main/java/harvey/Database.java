@@ -563,10 +563,10 @@ public class Database {
 				+ " FROM honours WHERE id=?", id);
 	}
 
-	/** @return null if there is none */
+	/** @return the latest that was not ended yet, null if there is none */
 	public synchronized Honour findOpenHonour(String community, String receiver) throws SQLException {
 		String id = queryFirst(null, res -> res.getString(1),
-				"SELECT id FROM honours WHERE community=? AND receiver=? AND state='OPEN'", community, receiver);
+				"SELECT id FROM honours WHERE community=? AND receiver=? AND state='OPEN' ORDER BY started DESC", community, receiver);
 		return id == null ? null : getHonour(id);
 	}
 

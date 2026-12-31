@@ -121,12 +121,8 @@ public class HonourService {
 	private synchronized Result startChecked(String id, String operationId, String community, String channel, String giver,
 			String receiver, String reason, long now) throws Exception {
 		Honour open = db.findOpenHonour(community, receiver);
-		if(open != null && now >= open.expires()) {
-			// it was not ended yet
-			endExpired(now);
-			open = null;
-		}
-		if(open != null)
+		// one that has expired is ended soon by endExpired, which also updates its message
+		if(open != null && now < open.expires())
 			return Result.of(Status.ALREADY_OPEN, open);
 		long last = db.getLastHonoured(community, receiver);
 		long possibleFrom = last + rules.pauseDays() * DAY_MILLIS;
