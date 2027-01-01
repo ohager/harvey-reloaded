@@ -42,7 +42,7 @@ class HonourCommandsTest {
 		});
 		service.addMembers("", members);
 		honours = new Honours(service, RULES, () -> now, honour -> {
-		});
+		}, reason -> java.util.concurrent.CompletableFuture.completedFuture("Great!"));
 		honours.addBoard("", board);
 		commands = new Commands(HonourCommands.create(honours, service, RULES));
 		for (String user : new String[] { "1", "3", "4", "5" })

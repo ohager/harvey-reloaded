@@ -47,6 +47,18 @@ class HonoursTest {
 			messages.add(message);
 		}
 
+		final List<String> celebrated = new ArrayList<>();
+		Message celebration;
+		RuntimeException problem;
+
+		@Override
+		public void celebrate(ButtonPost post, String user, Message message, byte[] gif) {
+			celebrated.add(post.id() + " " + post.channel() + " " + user + " " + new String(gif, 0, 3));
+			celebration = message;
+			if(problem != null)
+				throw problem;
+		}
+
 		ButtonPost lastPost() {
 			return posts.get(posts.size() - 1);
 		}
@@ -62,6 +74,7 @@ class HonoursTest {
 	private final Board discord = new Board();
 	private final Board telegram = new Board();
 	private final List<Honour> confirmed = new ArrayList<>();
+	private CompletableFuture<String> honourText = CompletableFuture.completedFuture("You **rock**, <@5>!");
 	private long now = START;
 	private Database db;
 	private HonourService service;
@@ -83,7 +96,7 @@ class HonoursTest {
 		honours = new Honours(service, RULES, () -> now, honour -> {
 			confirmed.add(honour);
 			throw new IllegalStateException("no role");
-		});
+		}, reason -> honourText);
 		honours.addBoard("", discord);
 		honours.addBoard("t:", telegram);
 	}
@@ -155,6 +168,42 @@ class HonoursTest {
 		assertEquals(3, discord.lastPost().clicks());
 		// also if giving the role fails
 		assertEquals(List.of("77"), confirmed.stream().map(Honour::id).toList());
+	}
+
+	@Test
+	void celebratesOnce() throws Exception {
+		start("77", "2");
+		honours.click("77", "3", "m1");
+		honours.click("77", "4", "m1");
+		assertEquals(List.of(), discord.celebrated);
+		honours.click("77", "5", "m1");
+		honours.click("77", "6", "m1");
+		assertEquals(List.of("77 9 2 GIF"), discord.celebrated);
+		// markup and mentions of the model are removed
+		assertEquals("👏 <@2> 👏\n\nYou rock, !\n\n<@1> said: \"for the great guide\"\nConfirmed by <@3> <@4> <@5>",
+				discord.celebration.text());
+		assertEquals("+1 HONOUR, honoured 1 time here", discord.celebration.footer());
+	}
+
+	@Test
+	void doesNotWaitForTheText() throws Exception {
+		honourText = new CompletableFuture<>();
+		start("77", "2");
+		confirmAll("77");
+		assertEquals("🏆 Honour confirmed!", discord.last().title());
+		assertEquals(List.of(), discord.celebrated);
+		honourText.complete("Great!");
+		assertEquals(1, discord.celebrated.size());
+	}
+
+	@Test
+	void aFailedCelebrationChangesNothing() throws Exception {
+		discord.problem = new IllegalStateException("not allowed");
+		start("77", "2");
+		honours.click("77", "3", "m1");
+		honours.click("77", "4", "m1");
+		assertEquals("Thanks, that was the last one needed!", honours.click("77", "5", "m1"));
+		assertEquals(1, db.getBalance("2", "HONOUR"));
 	}
 
 	@Test

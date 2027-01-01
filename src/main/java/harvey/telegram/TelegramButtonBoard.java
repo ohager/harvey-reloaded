@@ -9,6 +9,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
 
 import harvey.Message;
 import harvey.command.ButtonBoard;
@@ -51,6 +52,26 @@ class TelegramButtonBoard implements ButtonBoard {
 		Integer command = Integer.valueOf(post.id().substring(post.id().lastIndexOf(':') + 1));
 		return messenger.sendTo(post.channel(), command, message, post.buttonText(), post.buttonData())
 				.thenApply(String::valueOf);
+	}
+
+	@Override
+	public void celebrate(ButtonPost post, String user, Message message, byte[] gif) {
+		// the mention in the text notifies the user
+		Integer honour = post.message() == null ? null : Integer.valueOf(post.message());
+		sender.execute(() -> {
+			try {
+				api.sendGif(post.channel(), honour, markup.render(message).get(0), gif);
+			}
+			catch (TelegramApiRequestException e) {
+				// refused, for example because pictures are not allowed there
+				log.warn("celebrating {} without a picture: {}", post.buttonData(), e.toString());
+				messenger.sendTo(post.channel(), honour, message, null, null);
+			}
+			catch (TelegramApiException | RuntimeException e) {
+				// maybe it was sent, so never twice
+				log.warn("could not celebrate {}: {}", post.buttonData(), e.toString());
+			}
+		});
 	}
 
 	@Override

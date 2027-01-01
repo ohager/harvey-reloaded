@@ -108,6 +108,7 @@ public class Main {
 		if(telegram != null)
 			drops.addBoard("t:", telegram.getDropBoard());
 
+		TextModel textModel = TextModel.create(conf);
 		HonourRules honourRules = HonourRules.read(conf);
 		Chain honourToken = chains.get(honourRules.ticker());
 		if(honourToken == null)
@@ -121,7 +122,8 @@ public class Main {
 		honourService.addMembers("", new DiscordMembers(jda));
 		String honourRole = conf.getProperty("honour.role", "").trim();
 		Honours honours = new Honours(honourService, honourRules, System::currentTimeMillis,
-				honour -> discord.giveRole(honour, honourRole, monitor::addNotice));
+				honour -> discord.giveRole(honour, honourRole, monitor::addNotice),
+				new HonourText(textModel == null ? null : textModel::writeHonour)::write);
 		honours.addBoard("", discordBoard);
 		if(telegram != null) {
 			honourService.addMembers("t.", telegram.getMembers());
@@ -133,7 +135,6 @@ public class Main {
 		SwapInfo swapInfo = new SwapInfo(conf);
 		StakingInfo stakingInfo = new StakingInfo(conf);
 		Clef clef = Clef.create(conf);
-		TextModel textModel = TextModel.create(conf);
 		AskLimit askLimit = new AskLimit(Integer.parseInt(conf.getProperty("ai.maxPerUser", "20").trim()), Instant::now);
 		Jokes jokes = new Jokes(new SecureRandom());
 

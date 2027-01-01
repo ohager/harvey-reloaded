@@ -1,8 +1,13 @@
 package harvey.command;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
@@ -29,17 +34,28 @@ public class Honours {
 	private final HonourRules rules;
 	private final LongSupplier clock;
 	private final Consumer<Honour> onConfirmed;
+	private final Function<String, CompletableFuture<String>> honourText;
+	private final byte[] gif;
 	private final Map<String, ButtonBoard> boards = new LinkedHashMap<>();
 
 	/**
 	 * @param clock time in milliseconds
 	 * @param onConfirmed is called once for each honour that enough users confirmed
+	 * @param honourText writes some nice words about a reason
 	 */
-	public Honours(HonourService service, HonourRules rules, LongSupplier clock, Consumer<Honour> onConfirmed) {
+	public Honours(HonourService service, HonourRules rules, LongSupplier clock, Consumer<Honour> onConfirmed,
+			Function<String, CompletableFuture<String>> honourText) {
 		this.service = service;
 		this.rules = rules;
 		this.clock = clock;
 		this.onConfirmed = onConfirmed;
+		this.honourText = honourText;
+		try (InputStream input = Honours.class.getResourceAsStream("/honour.gif")) {
+			gif = input.readAllBytes();
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
 	}
 
 	/** @param idPrefix honours whose ID starts with it are shown there, the longest one wins */
@@ -118,8 +134,10 @@ public class Honours {
 			}
 			if(result.status() == Status.DONE || result.status() == Status.CONFIRMED)
 				update(honour);
-			if(result.status() == Status.CONFIRMED)
+			if(result.status() == Status.CONFIRMED) {
 				reportConfirmed(honour);
+				celebrate(honour);
+			}
 			return answer(result, honour);
 		}
 		catch (Exception e) {
@@ -135,6 +153,39 @@ public class Honours {
 		catch (RuntimeException e) {
 			log.error("could not finish honour {}", honour.id(), e);
 		}
+	}
+
+	/** A message of its own, because nobody is notified if the old one changes. Never throws. */
+	private void celebrate(Honour honour) {
+		try {
+			honourText.apply(honour.reason()).thenAccept(text -> showCelebration(honour, text)).exceptionally(e -> {
+				log.error("could not celebrate honour {}", honour.id(), e);
+				return null;
+			});
+		}
+		catch (RuntimeException e) {
+			log.error("could not celebrate honour {}", honour.id(), e);
+		}
+	}
+
+	private void showCelebration(Honour honour, String text) {
+		int times;
+		try {
+			times = service.count(honour.community(), honour.receiver());
+		}
+		catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+		String receiver = "<@" + honour.receiver() + ">";
+		Message message = Message.of("🏆 A round of applause!", "👏 " + receiver + " 👏\n\n" + clean(text) + "\n\n<@" + honour.giver()
+				+ "> said: \"" + honour.reason() + "\"\n" + describeConfirmed(honour))
+				.withFooter((honour.hasToken() ? "+1 " + rules.ticker() + ", " : "") + "honoured " + count(times, "time") + " here");
+		findBoard(honour.id()).celebrate(toPost(honour), honour.receiver(), message, gif);
+	}
+
+	private static String describeConfirmed(Honour honour) {
+		return honour.confirmations().isEmpty() ? "" : "Confirmed by "
+				+ honour.confirmations().stream().map(user -> "<@" + user + ">").collect(Collectors.joining(" "));
 	}
 
 	private String answer(Result result, Honour honour) {
@@ -197,8 +248,7 @@ public class Honours {
 		String giver = "<@" + honour.giver() + ">";
 		String receiver = "<@" + honour.receiver() + ">";
 		String reason = "\"" + honour.reason() + "\"";
-		String confirmed = honour.confirmations().isEmpty() ? "" : "Confirmed by "
-				+ honour.confirmations().stream().map(user -> "<@" + user + ">").collect(Collectors.joining(" "));
+		String confirmed = describeConfirmed(honour);
 		String counted = honour.confirmations().size() + " of " + honour.needed();
 		return switch (honour.state()) {
 			case OPEN -> Message.of("🏆 Honour for someone great!", giver + " honours " + receiver + ": " + reason + "\n\n"

@@ -63,6 +63,14 @@ class TextModelTest {
 	}
 
 	@Test
+	void writesForAnHonour() {
+		assertEquals("Hallo!", model.writeHonour("for the guide").join());
+		JsonArray messages = body.getAsJsonArray("messages");
+		assertFalse(messages.get(0).getAsJsonObject().get("content").getAsString().contains("for the guide"));
+		assertEquals("for the guide", messages.get(1).getAsJsonObject().get("content").getAsString());
+	}
+
+	@Test
 	void understandsTheOlderFormat() {
 		answer = "{\"result\":{\"response\":\"Hallo!\"},\"success\":true}";
 		assertEquals("Hallo!", model.write("a", "b").join());

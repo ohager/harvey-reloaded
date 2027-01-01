@@ -35,6 +35,27 @@ class TelegramButtonBoardTest {
 		assertEquals(List.of("-1 >7: new [honour:t:-1:7]"), api.sent);
 	}
 
+	private void waitForMessage() throws Exception {
+		long end = System.currentTimeMillis() + 5000;
+		while(api.sent.isEmpty() && System.currentTimeMillis() < end)
+			Thread.sleep(10);
+	}
+
+	@Test
+	void celebratesBelowTheHonour() throws Exception {
+		board.celebrate(post("honour", "100"), "t.5", Message.text("great"), new byte[3]);
+		waitForMessage();
+		assertEquals(List.of("-1 >100: great (GIF 3)"), api.sent);
+	}
+
+	@Test
+	void celebratesWithoutAGifIfItIsRefused() throws Exception {
+		api.problems.add(FakeApi.error(400, null));
+		board.celebrate(post("honour", "100"), "t.5", Message.text("great"), new byte[3]);
+		waitForMessage();
+		assertEquals(List.of("-1 >100: great"), api.sent);
+	}
+
 	@Test
 	void keepsPostsWithTheSameIdApart() throws Exception {
 		board.update(post("drop", "100"), Message.text("a drop"));

@@ -12,6 +12,9 @@ interface TelegramApi {
 	 */
 	int send(String chat, Integer replyTo, String html, String buttonText, String buttonData) throws TelegramApiException;
 
+	/** @param html shown below the picture, up to 1024 characters */
+	void sendGif(String chat, Integer replyTo, String html, byte[] gif) throws TelegramApiException;
+
 	/** @param buttonData null to remove the button */
 	void edit(String chat, int message, String html, String buttonText, String buttonData) throws TelegramApiException;
 

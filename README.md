@@ -62,7 +62,7 @@ For `/honour`, Harvey has to be an admin of the group, otherwise he does not see
 
 ## Honour people
 
-With `!honour @user for the great guide` people praise each other. If 5 others confirm it with the button, the person gets 1 HONOUR and a role on Discord. All limits are in `config-sample.properties`. Without a token and a role it works too.
+With `!honour @user for the great guide` people praise each other. If 5 others confirm it with the button, the person gets 1 HONOUR and a role on Discord, and Harvey celebrates it with a new message. If `ai.textModel` is set, the model writes some words about the reason. The picture is `src/main/resources/honour.gif`. All limits are in `config-sample.properties`. Without a token and a role it works too.
 
 **The token**, only given in `mainServer` and `t.mainGroup`:
 

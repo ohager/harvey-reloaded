@@ -75,7 +75,7 @@ class TelegramUpdatesTest {
 		});
 		honourService.addMembers("t.", new TelegramMembers(api, 555, AccountAge.load()));
 		honours = new Honours(honourService, rules, () -> HONOURED, honour -> {
-		});
+		}, reason -> java.util.concurrent.CompletableFuture.completedFuture("Great!"));
 		honours.addBoard("t:", new TelegramButtonBoard(messenger, api, new TelegramMarkup(Set.of("bal"), id -> null), sender));
 		updates = create();
 	}

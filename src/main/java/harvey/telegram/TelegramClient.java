@@ -1,5 +1,6 @@
 package harvey.telegram;
 
+import java.io.ByteArrayInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,11 +12,13 @@ import org.telegram.telegrambots.meta.api.methods.ActionType;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.ParseMode;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
+import org.telegram.telegrambots.meta.api.methods.send.SendAnimation;
 import org.telegram.telegrambots.meta.api.methods.send.SendChatAction;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updates.GetUpdates;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.ChatMember;
+import org.telegram.telegrambots.meta.api.objects.InputFile;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
@@ -139,6 +142,17 @@ class TelegramClient extends TelegramLongPollingBot implements TelegramApi {
 	@Override
 	public int send(String chat, Integer replyTo, String html, String buttonText, String buttonData) throws TelegramApiException {
 		return execute(createMessage(chat, replyTo, html, buttonText, buttonData)).getMessageId();
+	}
+
+	@Override
+	public void sendGif(String chat, Integer replyTo, String html, byte[] gif) throws TelegramApiException {
+		SendAnimation message = new SendAnimation(chat, new InputFile(new ByteArrayInputStream(gif), "honour.gif"));
+		message.setCaption(html);
+		message.setParseMode(ParseMode.HTML);
+		message.setReplyToMessageId(replyTo);
+		if(replyTo != null)
+			message.setAllowSendingWithoutReply(true);
+		execute(message);
 	}
 
 	static EditMessageText createEdit(String chat, int message, String html, String buttonText, String buttonData) {
