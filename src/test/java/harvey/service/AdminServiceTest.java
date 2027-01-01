@@ -1,6 +1,7 @@
 package harvey.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +45,15 @@ class AdminServiceTest {
 	void neverMakesABalanceNegative() throws Exception {
 		assertThrows(Exception.class, () -> admin.give("1", trt, -101, "discord:1:3:give"));
 		assertEquals(List.of(new UserBalance(trt, 100, 100)), admin.getUserBalances("1"));
+	}
+
+	@Test
+	void onlyTakesATokenThatIsEarned() throws Exception {
+		admin.setEarnedOnly("TRT");
+		assertFalse(admin.give("1", trt, 1, "discord:1:3:give"));
+		assertEquals(100, db.getBalance("1", "TRT"));
+		assertTrue(admin.give("1", trt, -30, "discord:1:4:give"));
+		assertEquals(70, db.getBalance("1", "TRT"));
 	}
 
 	@Test

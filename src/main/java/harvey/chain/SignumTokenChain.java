@@ -78,6 +78,11 @@ public class SignumTokenChain implements Chain {
 	}
 
 	@Override
+	public long getIssued() throws Exception {
+		return signum.getIssued(token);
+	}
+
+	@Override
 	public long getSignaPrice() {
 		return token.price;
 	}

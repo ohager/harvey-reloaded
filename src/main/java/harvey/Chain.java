@@ -35,6 +35,11 @@ public interface Chain {
 	}
 
 	public long getWalletBalance();
+
+	/** @return how much was ever issued of a token that belongs to our own wallet, otherwise 0 */
+	public default long getIssued() throws Exception {
+		return 0;
+	}
 	
 	public long getHeight();
 

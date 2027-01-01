@@ -62,6 +62,8 @@ public class Database {
 	private static final String DROP_USER = "DROP";
 
 	private static final int MAX_NAME = 256;
+	/** Writing a lot at once does not make anybody more active */
+	private static final long ACTIVITY_PAUSE_MILLIS = 60_000;
 
 	private Connection conn;
 	
@@ -122,6 +124,37 @@ public class Database {
 				+ "   username        VARCHAR(64),"
 				+ "   name            VARCHAR(256))";
 
+		String createHonours = "CREATE TABLE IF NOT EXISTS honours "
+				+ "  (id              VARCHAR(64) PRIMARY KEY,"
+				+ "   txid            VARCHAR(256),"
+				+ "   community       VARCHAR(32),"
+				+ "   channel         VARCHAR(32),"
+				+ "   message         VARCHAR(32),"
+				+ "   giver           VARCHAR(64),"
+				+ "   receiver        VARCHAR(64),"
+				+ "   reason          VARCHAR(200),"
+				+ "   started         LONG,"
+				+ "   ended           LONG,"
+				+ "   expires         LONG,"
+				+ "   needed          INT,"
+				+ "   state           VARCHAR(16),"
+				+ "   hastoken        BOOLEAN)";
+
+		String createHonourConfirmations = "CREATE TABLE IF NOT EXISTS honourconfirmations "
+				+ "  (honourid        VARCHAR(64),"
+				+ "   user            VARCHAR(64),"
+				+ "   place           INT,"
+				+ "   PRIMARY KEY (honourid, user))";
+
+		// only numbers, never what somebody wrote
+		String createActivity = "CREATE TABLE IF NOT EXISTS activity "
+				+ "  (user            VARCHAR(64),"
+				+ "   community       VARCHAR(32),"
+				+ "   firstseen       LONG,"
+				+ "   messages        INT,"
+				+ "   lastcounted     LONG,"
+				+ "   PRIMARY KEY (user, community))";
+
 		try (Statement stmt = conn.createStatement()) {
 			// write commits out immediately instead of up to half a second later
 			stmt.execute("SET WRITE_DELAY 0");
@@ -134,6 +167,9 @@ public class Database {
 			stmt.execute(createDrops);
 			stmt.execute(createDropClaims);
 			stmt.execute(createTelegramUsers);
+			stmt.execute(createHonours);
+			stmt.execute(createHonourConfirmations);
+			stmt.execute(createActivity);
 			stmt.execute("CREATE INDEX IF NOT EXISTS transactions_txid ON transactions(txid)");
 		}
 		
@@ -282,6 +318,25 @@ public class Database {
 		atomically(() -> bookAll(txid, Arrays.asList(bookings)));
 		for (Booking booking : bookings)
 			log.info("{} {} balance changed by {}, {}", booking.user, booking.ticker, booking.amount, txid);
+	}
+
+	/**
+	 * Books what was issued of a token since the last time, so that nothing is booked twice.
+	 *
+	 * @param issued all that was ever issued
+	 * @return what was added to the balance of the user
+	 */
+	public synchronized long bookIssued(String user, String ticker, long issued) throws Exception {
+		String name = "issued." + ticker;
+		String booked = getMisc(name);
+		long added = issued - (booked == null ? 0 : Long.parseLong(booked));
+		if(added <= 0)
+			return 0;
+		atomically(() -> {
+			bookAll(name + "." + issued, Arrays.asList(new Booking(user, ticker, added)));
+			setMisc(name, String.valueOf(issued));
+		});
+		return added;
 	}
 
 	/**
@@ -500,6 +555,129 @@ public class Database {
 
 	public synchronized List<String> getExpiredDrops(long now) throws SQLException {
 		return query(res -> res.getString(1), "SELECT id FROM drops WHERE isopen AND expires<=? ORDER BY expires", now);
+	}
+
+	/** @param operationId what the booking of the token is called */
+	public synchronized void startHonour(String id, String operationId, String community, String channel, String giver,
+			String receiver, String reason, long now, long expires, int needed) throws SQLException {
+		update("INSERT INTO honours (id, txid, community, channel, giver, receiver, reason, started, ended, expires, needed,"
+				+ " state, hastoken) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, FALSE)", id, operationId, community, channel, giver,
+				receiver, reason, now, expires, needed, Honour.State.OPEN.name());
+		log.info("{} honours {}, {}", giver, receiver, id);
+	}
+
+	/** @param message the message with the button */
+	public synchronized void setHonourMessage(String id, String message) throws SQLException {
+		update("UPDATE honours SET message=? WHERE id=?", message, id);
+	}
+
+	/** @return null if there is no such honour */
+	public synchronized Honour getHonour(String id) throws SQLException {
+		List<String> confirmations = query(res -> res.getString(1),
+				"SELECT user FROM honourconfirmations WHERE honourid=? ORDER BY place", id);
+		return queryFirst(null, res -> new Honour(id, res.getString(1), res.getString(2), res.getString(3), res.getString(4),
+				res.getString(5), res.getString(6), res.getLong(7), res.getLong(8), res.getLong(9), res.getInt(10),
+				Honour.State.valueOf(res.getString(11)), res.getBoolean(12), confirmations),
+				"SELECT community, channel, message, giver, receiver, reason, started, ended, expires, needed, state, hastoken"
+				+ " FROM honours WHERE id=?", id);
+	}
+
+	/** @return the latest that was not ended yet, null if there is none */
+	public synchronized Honour findOpenHonour(String community, String receiver) throws SQLException {
+		String id = queryFirst(null, res -> res.getString(1),
+				"SELECT id FROM honours WHERE community=? AND receiver=? AND state='OPEN' ORDER BY started DESC", community, receiver);
+		return id == null ? null : getHonour(id);
+	}
+
+	/** @return when the user was honoured the last time, 0 if never */
+	public synchronized long getLastHonoured(String community, String receiver) throws SQLException {
+		return queryFirst(0L, res -> res.getLong(1),
+				"SELECT MAX(ended) FROM honours WHERE community=? AND receiver=? AND state='CONFIRMED'", community, receiver);
+	}
+
+	public synchronized int countStartedHonours(String giver, long since) throws SQLException {
+		return queryFirst(0, res -> res.getInt(1), "SELECT COUNT(*) FROM honours WHERE giver=? AND started>=?", giver, since);
+	}
+
+	/**
+	 * Adds a confirmation. The last one that is needed also books the token, if the payer has enough.
+	 *
+	 * @param ticker null for no token
+	 * @return false if it is over, or if the user already confirmed it
+	 */
+	public synchronized boolean confirmHonour(String id, String user, long now, String payer, String ticker, long amount)
+			throws Exception {
+		Honour honour = getHonour(id);
+		if(honour == null || !honour.isOpen() || now >= honour.expires() || honour.confirmations().contains(user))
+			return false;
+
+		int place = honour.confirmations().size() + 1;
+		boolean isLast = place >= honour.needed();
+		boolean hasToken = isLast && ticker != null && getBalance(payer, ticker) >= amount;
+		atomically(() -> {
+			update("INSERT INTO honourconfirmations (honourid, user, place) VALUES(?, ?, ?)", id, user, place);
+			if(isLast)
+				update("UPDATE honours SET state='CONFIRMED', ended=?, hastoken=? WHERE id=?", now, hasToken, id);
+			if(hasToken) {
+				String txid = queryFirst(null, res -> res.getString(1), "SELECT txid FROM honours WHERE id=?", id);
+				bookAll(txid, Arrays.asList(new Booking(payer, ticker, -amount), new Booking(honour.receiver(), ticker, amount)));
+			}
+		});
+		log.info("{} confirmed honour {}, {} of {}{}", user, id, place, honour.needed(), hasToken ? ", with token" : "");
+		return true;
+	}
+
+	/** @return false if it was not open */
+	public synchronized boolean endHonour(String id, long now) throws SQLException {
+		return update("UPDATE honours SET state='ENDED', ended=? WHERE id=? AND state='OPEN'", now, id) > 0;
+	}
+
+	/** For one that nobody could see */
+	public synchronized void deleteHonour(String id) throws Exception {
+		atomically(() -> {
+			update("DELETE FROM honourconfirmations WHERE honourid=?", id);
+			update("DELETE FROM honours WHERE id=?", id);
+		});
+	}
+
+	public synchronized List<String> getExpiredHonours(long now) throws SQLException {
+		return query(res -> res.getString(1), "SELECT id FROM honours WHERE state='OPEN' AND expires<=? ORDER BY expires", now);
+	}
+
+	/** @return how often the user was honoured, only what was confirmed */
+	public synchronized int countHonours(String community, String receiver) throws SQLException {
+		return queryFirst(0, res -> res.getInt(1),
+				"SELECT COUNT(*) FROM honours WHERE community=? AND receiver=? AND state='CONFIRMED'", community, receiver);
+	}
+
+	/** @return how often each user was honoured, the most first, then who got there first */
+	public synchronized Map<String, Integer> getMostHonoured(String community, int limit) throws SQLException {
+		Map<String, Integer> users = new LinkedHashMap<>();
+		query(res -> users.put(res.getString(1), res.getInt(2)), "SELECT receiver, COUNT(*) FROM honours"
+				+ " WHERE community=? AND state='CONFIRMED' GROUP BY receiver ORDER BY COUNT(*) DESC, MAX(ended) LIMIT ?",
+				community, limit);
+		return users;
+	}
+
+	/** @param messages how many were counted, at most one a minute */
+	public record Activity(long firstSeen, int messages) {
+	}
+
+	/** @param isMessage false if the user did something else, which is not counted */
+	public synchronized void addActivity(String user, String community, boolean isMessage, long time) throws SQLException {
+		long last = queryFirst(-1L, res -> res.getLong(1), "SELECT lastcounted FROM activity WHERE user=? AND community=?",
+				user, community);
+		if(last < 0)
+			update("INSERT INTO activity (user, community, firstseen, messages, lastcounted) VALUES(?, ?, ?, ?, ?)",
+					user, community, time, isMessage ? 1 : 0, isMessage ? time : 0);
+		else if(isMessage && time - last >= ACTIVITY_PAUSE_MILLIS)
+			update("UPDATE activity SET messages=messages+1, lastcounted=? WHERE user=? AND community=?", time, user, community);
+	}
+
+	/** @return null if we never saw the user there */
+	public synchronized Activity getActivity(String user, String community) throws SQLException {
+		return queryFirst(null, res -> new Activity(res.getLong(1), res.getInt(2)),
+				"SELECT firstseen, messages FROM activity WHERE user=? AND community=?", user, community);
 	}
 
 	public synchronized long getBalanceTotal(String ticker) throws SQLException {

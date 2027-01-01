@@ -68,6 +68,7 @@ public class TippingCommands {
 			case ABOVE_LIMIT -> "you are trying to " + action + " too much " + ticker;
 			case NOT_ENOUGH_BALANCE -> "you don't have enough balance";
 			case ALREADY_BOOKED -> "this was already done.";
+			case EARNED_ONLY -> ticker + " can only be earned with `!honour`";
 			default -> "this is not possible.";
 		});
 	}

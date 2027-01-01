@@ -23,7 +23,9 @@ import harvey.Database;
 import harvey.MessageRouter;
 import harvey.command.Commands;
 import harvey.command.Drops;
+import harvey.command.Honours;
 import harvey.command.Request;
+import harvey.service.HonourService;
 
 /** Turns what Telegram sends into requests, each at most once. */
 class TelegramUpdates {
@@ -43,20 +45,28 @@ class TelegramUpdates {
 	private final TelegramMessenger messenger;
 	private final Commands commands;
 	private final Drops drops;
+	private final Honours honours;
+	private final HonourService honourService;
 	private final TipReceivers receivers;
 	private final String botName;
 	private final String lastUpdateName;
 	private final BiConsumer<String, Exception> errors;
 	private final Supplier<Instant> clock;
 
-	/** @param errors is told where something unexpected happened */
+	/**
+	 * @param honourService counts who is active, null if that is not needed
+	 * @param errors is told where something unexpected happened
+	 */
 	TelegramUpdates(Database db, TelegramApi api, TelegramMessenger messenger, Commands commands, Drops drops,
-			TipReceivers receivers, String botName, String botId, BiConsumer<String, Exception> errors, Supplier<Instant> clock) {
+			Honours honours, HonourService honourService, TipReceivers receivers, String botName, String botId,
+			BiConsumer<String, Exception> errors, Supplier<Instant> clock) {
 		this.db = db;
 		this.api = api;
 		this.messenger = messenger;
 		this.commands = commands;
 		this.drops = drops;
+		this.honours = honours;
+		this.honourService = honourService;
 		this.receivers = receivers;
 		this.botName = botName;
 		lastUpdateName = LAST_UPDATE + botId;
@@ -80,6 +90,9 @@ class TelegramUpdates {
 			if(TelegramAccess.ignoreSender(message.getFrom().getIsBot(), isAnonymous))
 				return;
 			String user = isAnonymous ? MessageRouter.TELEGRAM_PREFIX + message.getSenderChat().getId() : remember(message.getFrom());
+			if(!isAnonymous && !message.isUserMessage())
+				seen(user, message.getChatId(), TipReceivers.hasContent(message)
+						&& !(message.hasText() && message.getText().startsWith("/")), message.getDate() * 1000L);
 			if(!message.hasText())
 				return;
 			Matcher command = COMMAND.matcher(message.getText());
@@ -115,10 +128,17 @@ class TelegramUpdates {
 			return;
 		String answer = null;
 		String data = click.getData() == null ? "" : click.getData();
-		// only for drops of this chat, nobody else can see them
-		if(click.getMessage() != null && data.startsWith(Drops.BUTTON + "t:" + click.getMessage().getChatId() + ":"))
+		// only for messages of this chat, nobody else can see them
+		String here = click.getMessage() == null ? null : "t:" + click.getMessage().getChatId() + ":";
+		if(here != null && data.startsWith(Drops.BUTTON + here))
 			answer = messenger.toPlain(drops.click(data.substring(Drops.BUTTON.length()), remember(click.getFrom()),
 					click.getMessage().getMessageId().toString()));
+		else if(here != null && data.startsWith(Honours.BUTTON + here)) {
+			String user = remember(click.getFrom());
+			seen(user, click.getMessage().getChatId(), false, clock.get().toEpochMilli());
+			answer = messenger.toPlain(honours.click(data.substring(Honours.BUTTON.length()), user,
+					click.getMessage().getMessageId().toString()));
+		}
 		try {
 			api.answerClick(click.getId(), answer);
 		}
@@ -126,6 +146,11 @@ class TelegramUpdates {
 			// Telegram refuses it if the click is too old
 			log.warn("could not answer a click: {}", e.getMessage());
 		}
+	}
+
+	private void seen(String user, long chat, boolean isMessage, long time) {
+		if(honourService != null)
+			honourService.seen(user, String.valueOf(chat), isMessage, time);
 	}
 
 	private String remember(User from) throws Exception {

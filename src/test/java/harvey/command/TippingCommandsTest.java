@@ -161,4 +161,12 @@ class TippingCommandsTest {
 		assertEquals("<@1> you are trying to drop too much TRT", handle("drop 1001 TRT 5"));
 		assertEquals("<@1> you don't have enough balance", handle("drop 105 TRT 5"));
 	}
+
+	@Test
+	void explainsThatHonourMustBeEarned() throws Exception {
+		tipping.setEarnedOnly("TRT");
+		for (String text : new String[] { "tip 30 TRT @a", "rain 30 TRT", "drop 30 TRT 2" })
+			assertEquals("<@1> TRT can only be earned with `!honour`", handle(text, "2"), text);
+		assertEquals(100, db.getBalance("1", "TRT"));
+	}
 }

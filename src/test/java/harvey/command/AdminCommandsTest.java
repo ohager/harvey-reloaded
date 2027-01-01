@@ -24,6 +24,7 @@ class AdminCommandsTest {
 
 	private final FakeReply reply = new FakeReply();
 	private Database db;
+	private AdminService admin;
 	private FakeChain trt;
 	private Commands commands;
 	private boolean isShutDown;
@@ -34,7 +35,8 @@ class AdminCommandsTest {
 		db.changeBalance("2", "TRT", 100);
 		trt = new FakeChain(db, "TRT");
 		WalletService wallet = new WalletService(db, Map.of("TRT", trt), 5);
-		commands = new Commands(AdminCommands.create(new AdminService(db, wallet, "9", dir), wallet,
+		admin = new AdminService(db, wallet, "9", dir);
+		commands = new Commands(AdminCommands.create(admin, wallet,
 				() -> isShutDown = true, user -> "name of " + user));
 	}
 
@@ -59,6 +61,14 @@ class AdminCommandsTest {
 	void changesABalance() throws Exception {
 		assertEquals("give request processed", handle("give 2 -30 trt").text());
 		assertEquals(70, db.getBalance("2", "TRT"));
+	}
+
+	@Test
+	void refusesToGiveWhatIsEarned() throws Exception {
+		admin.setEarnedOnly("TRT");
+		String answer = handle("give 2 30 trt").text();
+		assertEquals(true, answer.startsWith("TRT can only be earned"), answer);
+		assertEquals(100, db.getBalance("2", "TRT"));
 	}
 
 	@Test

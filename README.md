@@ -41,6 +41,7 @@ deposit - how to deposit, like /deposit TRT
 withdraw - to your own wallet, like /withdraw ADDRESS 10 SIGNA
 tip - reply to a message with /tip 10 TRT
 drop - for the first who click, like /drop 100 TRT 5
+honour - reply to a message with /honour for the great guide
 history - your latest transactions
 ask - questions about Signum and Harvey
 joke - try /joke de mining, reply with /joke auto or see /joke help
@@ -56,6 +57,28 @@ Leave the privacy mode of the bot on, then it only sees commands and answers to 
 Admins with the right **Remain Anonymous** can only use commands like `/ask` or `/joke` in the group, because Telegram does not tell who they are.
 
 Users have to press **Start** in the private chat once, before Harvey can write to them. To tip, reply to a message of the user. `/tip 10 TRT @name` works if Harvey has seen this user before.
+
+For `/honour`, Harvey has to be an admin of the group, otherwise he does not see the messages he has to count. He needs no special rights for that, and stores only how many there are.
+
+## Honour people
+
+With `!honour @user for the great guide` people praise each other. If 5 others confirm it with the button, the person gets 1 HONOUR and a role on Discord, and Harvey celebrates it with a new message. If `ai.textModel` is set, the model writes some words about the reason. The picture is `src/main/resources/honour.gif`. All limits are in `config-sample.properties`. Without a token and a role it works too.
+
+**The token**, only given in `mainServer` and `t.mainGroup`:
+
+1. Create a token on the Signum blockchain, with 0 decimals. Best do it with the account of Harvey, and make it mintable.
+2. Add it to `SIGNUM.tokens`, like `HONOUR:1234567890`, and restart Harvey. That setting replaces the whole list, so keep the other tokens in it.
+3. If the account of Harvey created the token, he uses everything it issued as his stock, also what you mint later. Nothing else to do, so don't use `!excessfix` right after minting, that would count it twice. `!give` refuses this token, but can take some with a negative amount to correct mistakes.
+4. If another account created it, send a stock to Harvey, but only after step 2: write `!bot !deposit HONOUR` to him as the admin and follow the instructions. Tokens that arrive earlier are not credited.
+
+Harvey tells the operator if fewer than 20 are left. If the stock is empty, honours still count but bring no token.
+
+**The role**:
+
+1. Create a role without any permissions on the main Discord server, and set its ID as `honour.role`.
+2. Give the role of Harvey the permission **Manage Roles**, and move it above the new role. The invite link in the sample config does not include this permission.
+
+Harvey counts messages from the first start of this version on, so nobody can honour in the first days. On Telegram everybody starts at zero, because it does not tell when somebody joined. It also does not tell the age of an account. Harvey estimates it from known IDs in `src/main/resources/telegram-ids.txt`, which needs newer ones now and then.
 
 ## Make a release
 

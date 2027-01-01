@@ -26,14 +26,20 @@ import harvey.command.AdminCommands;
 import harvey.command.Command;
 import harvey.command.Commands;
 import harvey.command.Drops;
+import harvey.command.HonourCommands;
+import harvey.command.Honours;
 import harvey.command.InfoCommands;
 import harvey.command.PlatformInfo;
 import harvey.command.TippingCommands;
 import harvey.command.WalletCommands;
 import harvey.discord.DiscordBot;
+import harvey.discord.DiscordButtonBoard;
 import harvey.discord.DiscordDropBoard;
+import harvey.discord.DiscordMembers;
 import harvey.discord.DiscordMessenger;
 import harvey.service.AdminService;
+import harvey.service.HonourRules;
+import harvey.service.HonourService;
 import harvey.service.TippingService;
 import harvey.service.WalletService;
 import harvey.telegram.TelegramBot;
@@ -97,16 +103,38 @@ public class Main {
 		TippingService tipping = new TippingService(db, signum, discordId, Long.parseLong(conf.getProperty("welcomeTip", "0")));
 		AdminService adminService = new AdminService(db, wallet, discordId, databaseFolder);
 		Drops drops = new Drops(tipping, wallet, System::currentTimeMillis);
-		drops.addBoard("", new DiscordDropBoard(jda));
+		DiscordButtonBoard discordBoard = new DiscordButtonBoard(jda);
+		drops.addBoard("", new DiscordDropBoard(discordBoard));
 		if(telegram != null)
 			drops.addBoard("t:", telegram.getDropBoard());
+
+		TextModel textModel = TextModel.create(conf);
+		HonourRules honourRules = HonourRules.read(conf);
+		Chain honourToken = chains.get(honourRules.ticker());
+		if(honourToken == null)
+			log.warn("{} is not in SIGNUM.tokens, !honour works without a token", honourRules.ticker());
+		else {
+			tipping.setEarnedOnly(honourToken.getTicker());
+			adminService.setEarnedOnly(honourToken.getTicker());
+		}
+		// the tokens are paid by the same account as the welcome tips
+		HonourService honourService = new HonourService(db, honourRules, honourToken, discordId, monitor::addNotice);
+		honourService.addMembers("", new DiscordMembers(jda));
+		String honourRole = conf.getProperty("honour.role", "").trim();
+		Honours honours = new Honours(honourService, honourRules, System::currentTimeMillis,
+				honour -> discord.giveRole(honour, honourRole, monitor::addNotice),
+				new HonourText(textModel == null ? null : textModel::writeHonour)::write);
+		honours.addBoard("", discordBoard);
+		if(telegram != null) {
+			honourService.addMembers("t.", telegram.getMembers());
+			honours.addBoard("t:", telegram.getButtonBoard());
+		}
 
 		BiConsumer<String, Exception> errors = (where, e) -> reportError(where, e, monitor, messenger, admin);
 
 		SwapInfo swapInfo = new SwapInfo(conf);
 		StakingInfo stakingInfo = new StakingInfo(conf);
 		Clef clef = Clef.create(conf);
-		TextModel textModel = TextModel.create(conf);
 		AskLimit askLimit = new AskLimit(Integer.parseInt(conf.getProperty("ai.maxPerUser", "20").trim()), Instant::now);
 		Jokes jokes = new Jokes(new SecureRandom());
 
@@ -116,9 +144,9 @@ public class Main {
 		commands.addAll(TippingCommands.create(tipping, wallet, drops, discord, System::currentTimeMillis));
 		commands.addAll(InfoCommands.create(platform, wallet, swapInfo, stakingInfo, loadFaq(conf, withdrawFee, "<@" + admin + ">"),
 				clef, textModel, askLimit, jokes));
+		commands.addAll(HonourCommands.create(honours, honourService, honourRules));
 		commands.addAll(AdminCommands.create(adminService, wallet, () -> System.exit(0), discord::getUserName));
-		discord.start(new Commands(commands), drops, tipping, wallet,
-				errors);
+		discord.start(new Commands(commands), drops, honours, honourService, tipping, wallet, errors);
 
 		HealthChecks.addTo(monitor, conf, db, jda, signum, signumChains);
 		if(telegram != null) {
@@ -129,13 +157,19 @@ public class Main {
 			telegramCommands.addAll(InfoCommands.create(telegramInfo, wallet, swapInfo, stakingInfo,
 					loadFaq(conf, withdrawFee, telegramAdmin.isEmpty() ? "the operator of this bot" : telegramAdmin),
 					clef, textModel, askLimit, jokes));
-			telegram.start(new Commands(telegramCommands), drops, errors);
+			telegramCommands.addAll(HonourCommands.create(honours, honourService, honourRules));
+			telegram.start(new Commands(telegramCommands), drops, honours, honourService, errors);
 			monitor.addCheck("Telegram connection", 10, telegram::findConnectionProblem);
 		}
 		monitor.start();
 
 		// also returns the rest of drops that expired while the bot was down
-		Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(drops::closeExpired, 1, 1, TimeUnit.MINUTES);
+		Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(() -> {
+			drops.closeExpired();
+			honours.endExpired();
+		}, 1, 1, TimeUnit.MINUTES);
+		// on its own, because it waits for the node
+		Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(honourService::refill, 0, 1, TimeUnit.MINUTES);
 		monitor.reportStart(db);
 		// deploy/harvey.sh waits for this line
 		log.info("Harvey {} is running", Main.class.getPackage().getImplementationVersion());

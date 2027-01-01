@@ -27,6 +27,7 @@ import signumj.entity.SignumID;
 import signumj.entity.SignumTimestamp;
 import signumj.entity.SignumValue;
 import signumj.entity.response.Account;
+import signumj.entity.response.Asset;
 import signumj.entity.response.AssetBalance;
 import signumj.entity.response.AssetOrder;
 import signumj.entity.response.Block;
@@ -190,6 +191,14 @@ public class SignumChain extends TimerTask implements Chain {
 		catch (RuntimeException e) {
 			throw new Exception("could not read token " + tokenId + " from SIGNUM.tokens, is the ID right and the node online?", e);
 		}
+	}
+
+	/** @return 0 if the token belongs to somebody else */
+	long getIssued(Token token) throws Exception {
+		if(NS == null)
+			return 0;
+		Asset asset = NS.getAsset(token.id).blockingGet();
+		return asset.getAccountId().getSignedLongId() == address.getSignedLongId() ? asset.getQuantity().longValue() : 0;
 	}
 
 	/** @return the tokens from the configuration */

@@ -562,6 +562,20 @@ Two ways to share with many:
 - **Rain, only on Discord:** `!rain 100 TRT` splits the amount among everybody who wrote in the channel recently
 + tip
 
+## honour: 🏆 How do I honour someone?
+= !honour: praise somebody who did something great, the HONOUR token, reputation, the role for honoured members
+? honour someone, praise someone, how can i praise a member, say thank you, thank someone, appreciate, kudos, recognition, reputation, honor, honoured member role, most honoured
+? jemanden ehren, ehrung, jemanden loben, lob, danke sagen, sich bedanken, anerkennung, wertschätzung, ruf, rolle honoured member
+Did somebody do something great? Say it so that it lasts: `!honour @user for the great guide`
+
+- **Together:** it counts as soon as enough others click **I agree**
+- **The reward:** in the main community, the person gets 1 HONOUR, a token that nobody can buy from me or tip
+- **Rare:** the same person can be honoured only once a month
+- **Who can take part:** everybody who has been here for a while and writes now and then. To confirm, your account must not be new
+
+`!honour` shows how often you were honoured, `!honour top` the most honoured.
++ tip, rain
+
 ## balance: 💰 How do I see my balance?
 = how many coins you have at Harvey, and your latest transactions
 ? check my balance, how much do i have, show my coins, my transactions, transaction history, account overview

@@ -12,17 +12,21 @@ import org.slf4j.LoggerFactory;
 
 import harvey.Database;
 import harvey.Messenger;
+import harvey.command.ButtonBoard;
 import harvey.command.Commands;
 import harvey.command.DropBoard;
 import harvey.command.Drops;
+import harvey.command.Honours;
 import harvey.command.PlatformInfo;
+import harvey.service.HonourService;
+import harvey.service.Members;
 
 /** Harvey on Telegram. */
 public class TelegramBot {
 
 	/** Written with a slash in messages. All others, like !rain, are only on Discord */
 	private static final Set<String> COMMANDS = Set.of("deposit", "bal", "balance", "tip", "drop", "withdraw", "ask", "joke", "roastme", "history",
-			"swap", "staking", "fees", "terms", "help");
+			"swap", "staking", "fees", "terms", "help", "honour", "honor");
 
 	private static final Logger log = LoggerFactory.getLogger(TelegramBot.class);
 
@@ -30,7 +34,7 @@ public class TelegramBot {
 	private final String username;
 	private final TelegramClient client;
 	private final TelegramMessenger messenger;
-	private final DropBoard dropBoard;
+	private final TelegramButtonBoard buttonBoard;
 	private final String botId;
 	private volatile TelegramPolling polling;
 
@@ -47,7 +51,7 @@ public class TelegramBot {
 			return thread;
 		});
 		messenger = new TelegramMessenger(client, markup, sender);
-		dropBoard = new TelegramDropBoard(messenger, client, markup, sender);
+		buttonBoard = new TelegramButtonBoard(messenger, client, markup, sender);
 	}
 
 	/** @return null if Telegram is not set up */
@@ -76,7 +80,15 @@ public class TelegramBot {
 	}
 
 	public DropBoard getDropBoard() {
-		return dropBoard;
+		return new TelegramDropBoard(buttonBoard);
+	}
+
+	public ButtonBoard getButtonBoard() {
+		return buttonBoard;
+	}
+
+	public Members getMembers() {
+		return new TelegramMembers(client, Long.parseLong(botId), AccountAge.load());
 	}
 
 	public PlatformInfo getInfo() {
@@ -89,8 +101,9 @@ public class TelegramBot {
 	 *
 	 * @param errors is told where something unexpected happened
 	 */
-	public void start(Commands commands, Drops drops, BiConsumer<String, Exception> errors) {
-		TelegramUpdates updates = new TelegramUpdates(db, client, messenger, commands, drops,
+	public void start(Commands commands, Drops drops, Honours honours, HonourService honourService,
+			BiConsumer<String, Exception> errors) {
+		TelegramUpdates updates = new TelegramUpdates(db, client, messenger, commands, drops, honours, honourService,
 				new TipReceivers(db, client::getUsername), username, botId, errors, Instant::now);
 		polling = new TelegramPolling(client::getUpdates, updates::handle, Instant::now);
 		new Thread(polling, "Telegram updates").start();

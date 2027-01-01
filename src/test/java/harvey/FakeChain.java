@@ -105,4 +105,12 @@ public class FakeChain implements Chain {
 	public boolean isTestnet() {
 		return false;
 	}
+
+	/** what the wallet has issued */
+	public long issued;
+
+	@Override
+	public long getIssued() throws Exception {
+		return issued;
+	}
 }

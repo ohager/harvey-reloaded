@@ -48,6 +48,12 @@ class FakeApi implements TelegramApi {
 	}
 
 	@Override
+	public synchronized void sendGif(String chat, Integer replyTo, String html, byte[] gif) throws TelegramApiException {
+		fail();
+		sent.add(chat + (replyTo == null ? "" : " >" + replyTo) + ": " + html + " (GIF " + gif.length + ")");
+	}
+
+	@Override
 	public void edit(String chat, int message, String html, String buttonText, String buttonData) throws TelegramApiException {
 		fail();
 		java.util.concurrent.locks.LockSupport.parkNanos(slowEditMillis * 1_000_000);
@@ -68,5 +74,13 @@ class FakeApi implements TelegramApi {
 	@Override
 	public String getUsername(long chat, long user) {
 		return null;
+	}
+
+	boolean isAdmin = true;
+
+	@Override
+	public boolean isAdmin(long chat, long user) throws TelegramApiException {
+		fail();
+		return isAdmin;
 	}
 }
