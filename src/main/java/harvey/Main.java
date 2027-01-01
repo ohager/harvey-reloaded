@@ -112,8 +112,10 @@ public class Main {
 		Chain honourToken = chains.get(honourRules.ticker());
 		if(honourToken == null)
 			log.warn("{} is not in SIGNUM.tokens, !honour works without a token", honourRules.ticker());
-		else
+		else {
 			tipping.setEarnedOnly(honourToken.getTicker());
+			adminService.setEarnedOnly(honourToken.getTicker());
+		}
 		// the tokens are paid by the same account as the welcome tips
 		HonourService honourService = new HonourService(db, honourRules, honourToken, discordId, monitor::addNotice);
 		honourService.addMembers("", new DiscordMembers(jda));
@@ -165,6 +167,8 @@ public class Main {
 			drops.closeExpired();
 			honours.endExpired();
 		}, 1, 1, TimeUnit.MINUTES);
+		// on its own, because it waits for the node
+		Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(honourService::refill, 0, 1, TimeUnit.MINUTES);
 		monitor.reportStart(db);
 		// deploy/harvey.sh waits for this line
 		log.info("Harvey {} is running", Main.class.getPackage().getImplementationVersion());

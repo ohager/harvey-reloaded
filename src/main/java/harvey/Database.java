@@ -321,6 +321,25 @@ public class Database {
 	}
 
 	/**
+	 * Books what was issued of a token since the last time, so that nothing is booked twice.
+	 *
+	 * @param issued all that was ever issued
+	 * @return what was added to the balance of the user
+	 */
+	public synchronized long bookIssued(String user, String ticker, long issued) throws Exception {
+		String name = "issued." + ticker;
+		String booked = getMisc(name);
+		long added = issued - (booked == null ? 0 : Long.parseLong(booked));
+		if(added <= 0)
+			return 0;
+		atomically(() -> {
+			bookAll(name + "." + issued, Arrays.asList(new Booking(user, ticker, added)));
+			setMisc(name, String.valueOf(issued));
+		});
+		return added;
+	}
+
+	/**
 	 * Moves coins from one user to others. If anything fails, nothing is changed.
 	 *
 	 * @return false if the sender does not have enough balance

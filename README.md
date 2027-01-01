@@ -66,11 +66,12 @@ With `!honour @user for the great guide` people praise each other. If 5 others c
 
 **The token**, only given in `mainServer` and `t.mainGroup`:
 
-1. Create a token on the Signum blockchain, with 0 decimals.
+1. Create a token on the Signum blockchain, with 0 decimals. Best do it with the account of Harvey, and make it mintable.
 2. Add it to `SIGNUM.tokens`, like `HONOUR:1234567890`, and restart Harvey. That setting replaces the whole list, so keep the other tokens in it.
-3. Only then send a stock to Harvey: write `!bot !deposit HONOUR` to him as the admin and follow the instructions. Tokens that arrive before step 2 are not credited.
+3. If the account of Harvey created the token, he uses everything it issued as his stock, also what you mint later. Nothing else to do, so don't use `!excessfix` right after minting, that would count it twice. `!give` refuses this token, but can take some with a negative amount to correct mistakes.
+4. If another account created it, send a stock to Harvey, but only after step 2: write `!bot !deposit HONOUR` to him as the admin and follow the instructions. Tokens that arrive earlier are not credited.
 
-If the stock is empty, honours still count but bring no token, and Harvey tells the operator.
+Harvey tells the operator if fewer than 20 are left. If the stock is empty, honours still count but bring no token.
 
 **The role**:
 

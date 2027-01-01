@@ -18,6 +18,8 @@ import harvey.Honour;
 public class HonourService {
 
 	public static final long DAY_MILLIS = 24 * 60 * 60_000L;
+	/** The operator is warned if fewer tokens are left */
+	private static final int LOW_STOCK = 20;
 
 	private static final Logger log = LoggerFactory.getLogger(HonourService.class);
 
@@ -62,7 +64,7 @@ public class HonourService {
 	/**
 	 * @param token null if there is none
 	 * @param botId pays the tokens
-	 * @param operator is told if there are no tokens left
+	 * @param operator is told if there are few or no tokens left
 	 */
 	public HonourService(Database db, HonourRules rules, Chain token, String botId, Consumer<String> operator) {
 		this.db = db;
@@ -162,8 +164,7 @@ public class HonourService {
 			return Result.of(Status.ACCOUNT_TOO_NEW, honour);
 
 		boolean isPaid = token != null && rules.tokenCommunities().contains(honour.community());
-		boolean isCounted = db.confirmHonour(id, user, now, botId, isPaid ? token.getTicker() : null,
-				isPaid ? token.parse("1") : 0);
+		boolean isCounted = isPaid ? confirmWithToken(id, user, now) : db.confirmHonour(id, user, now, botId, null, 0);
 		honour = db.getHonour(id);
 		if(!isCounted)
 			// others were faster, or the same user clicked twice
@@ -172,8 +173,37 @@ public class HonourService {
 			return Result.of(Status.DONE, honour);
 		if(isPaid && !honour.hasToken())
 			operator.accept("There is no " + token.getTicker() + " left for users who are honoured, " + honour.receiver()
-					+ " got none. Fill the account of the bot, see !bot !deposit " + token.getTicker());
+					+ " got none. " + howToFill());
 		return Result.of(Status.CONFIRMED, honour);
+	}
+
+	/** One after the other, so that the warning about the stock is neither lost nor repeated */
+	private synchronized boolean confirmWithToken(String id, String user, long now) throws Exception {
+		long before = db.getBalance(botId, token.getTicker());
+		boolean isCounted = db.confirmHonour(id, user, now, botId, token.getTicker(), token.parse("1"));
+		long left = db.getBalance(botId, token.getTicker());
+		long low = token.parse(String.valueOf(LOW_STOCK));
+		if(before >= low && left < low)
+			operator.accept("Only " + token.format(left) + " " + token.getTicker() + " left for users who are honoured. " + howToFill());
+		return isCounted;
+	}
+
+	private String howToFill() {
+		return "Mint more if the token belongs to the wallet of the bot, otherwise see !bot !deposit " + token.getTicker();
+	}
+
+	/** Adds tokens that the wallet of the bot has issued to the stock. Never throws, to be called regularly. */
+	public void refill() {
+		if(token == null)
+			return;
+		try {
+			long added = db.bookIssued(botId, token.getTicker(), token.getIssued());
+			if(added > 0)
+				log.info("added {} {} to the stock for honours", token.format(added), token.getTicker());
+		}
+		catch (Exception e) {
+			log.warn("could not check how many {} were issued: {}", token.getTicker(), e.toString());
+		}
 	}
 
 	/** @return those that were not confirmed in time */

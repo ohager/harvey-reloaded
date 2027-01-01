@@ -263,6 +263,48 @@ class HonourServiceTest {
 	}
 
 	@Test
+	void usesTheTokensIssuedByTheBot() throws Exception {
+		FakeChain token = new FakeChain(db, "HONOUR");
+		service = create(token);
+		service.refill();
+		assertEquals(10, db.getBalance("bot", "HONOUR"));
+		token.issued = 1000;
+		service.refill();
+		service.refill();
+		// also after a restart
+		create(token).refill();
+		assertEquals(1010, db.getBalance("bot", "HONOUR"));
+		token.issued = 1500;
+		service.refill();
+		assertEquals(1510, db.getBalance("bot", "HONOUR"));
+	}
+
+	@Test
+	void refillNeverThrows() throws Exception {
+		create(null).refill();
+		FakeChain token = new FakeChain(db, "HONOUR") {
+			@Override
+			public long getIssued() throws Exception {
+				throw new Exception("no node");
+			}
+		};
+		create(token).refill();
+		assertEquals(10, db.getBalance("bot", "HONOUR"));
+	}
+
+	@Test
+	void warnsOnceIfTheStockIsLow() throws Exception {
+		db.changeBalance("bot", "HONOUR", 11);
+		confirm(started("1", "2"), "3", "4", "5", "6", "7");
+		assertEquals(List.of(), notices);
+		confirm(started("1", "3"), "2", "4", "5", "6", "7");
+		assertEquals(1, notices.size());
+		assertTrue(notices.get(0).contains("19 HONOUR"), notices.get(0));
+		confirm(started("1", "4"), "2", "3", "5", "6", "7");
+		assertEquals(1, notices.size());
+	}
+
+	@Test
 	void theAgeOfAccountsCanBeIgnored() throws Exception {
 		service = new HonourService(db, new HonourRules("HONOUR", Set.of(ROOM), 5, 3, 30, 14, 5, 0), null, "bot", notices::add);
 		service.addMembers("", discord);

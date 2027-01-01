@@ -21,6 +21,7 @@ public class AdminService {
 	private final WalletService wallet;
 	private final String botId;
 	private final Path databaseFolder;
+	private volatile String earnedOnly;
 
 	public AdminService(Database db, WalletService wallet, String botId, Path databaseFolder) {
 		this.db = db;
@@ -29,9 +30,20 @@ public class AdminService {
 		this.databaseFolder = databaseFolder;
 	}
 
-	/** @param delta may be negative, but not more than the user has */
-	public void give(String user, Chain chain, long delta, String operationId) throws Exception {
+	/** @param ticker a token that users can only earn, so that it cannot be given to them */
+	public void setEarnedOnly(String ticker) {
+		earnedOnly = ticker;
+	}
+
+	/**
+	 * @param delta may be negative, but not more than the user has
+	 * @return false if the token can only be earned. It can still be taken, to correct mistakes
+	 */
+	public boolean give(String user, Chain chain, long delta, String operationId) throws Exception {
+		if(delta > 0 && chain.getTicker().equals(earnedOnly))
+			return false;
 		db.book(operationId, new Booking(user, chain.getTicker(), delta));
+		return true;
 	}
 
 	public List<UserBalance> getUserBalances(String user) throws Exception {

@@ -70,8 +70,9 @@ public class AdminCommands {
 		Chain chain = WalletCommands.findChain(args.get(2), wallet, request, reply);
 		if(chain == null)
 			return;
-		admin.give(args.get(0), chain, chain.parse(args.get(1)), request.operationId("give"));
-		reply.here(Message.text("give request processed"));
+		boolean isDone = admin.give(args.get(0), chain, chain.parse(args.get(1)), request.operationId("give"));
+		reply.here(Message.text(isDone ? "give request processed"
+				: chain.getTicker() + " can only be earned with `!honour`. To correct a mistake, you can only take some with a negative amount."));
 	}
 
 	private void showUser(Request request, Reply reply) throws Exception {
