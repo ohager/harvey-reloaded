@@ -178,9 +178,11 @@ public class TippingCommands {
 			explain(request, reply, result.status(), "tip", chain.getTickerDisplay());
 			return;
 		}
+		int count = result.receivers().size();
 		reply.here(Message.of("🌧️ It is raining " + chain.getTickerDisplay() + "!", request.mention() + " made rain **"
-				+ chain.format(result.total()) + " " + chain.getTickerDisplay() + "** distributed among the members listed"
-				+ " below (active in the past " + messages + " messages) ").withFooter(FOOTER));
+				+ chain.format(amount) + " " + chain.getTickerDisplay() + "**" + (count == 1 ? " for the member"
+						: ", **" + chain.format(result.amountEach()) + " " + chain.getTickerDisplay() + "** for each of the " + count + " members")
+				+ " listed below (active in the past " + messages + " messages)").withFooter(FOOTER));
 
 		String mentions = "";
 		for (String receiver : result.receivers()) {

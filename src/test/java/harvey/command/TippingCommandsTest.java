@@ -116,6 +116,20 @@ class TippingCommandsTest {
 		assertEquals("<@2> <@3> ", reply.here.get(2).text());
 	}
 
+	/** What cannot be divided stays with the sender, but would only look like a mistake */
+	@Test
+	void showsTheAmountThatWasEntered() throws Exception {
+		handle("rain 15 TRT");
+		assertEquals("<@1> made rain **15 TRT**, **7 TRT** for each of the 2 members listed below"
+				+ " (active in the past 100 messages)", reply.here.get(1).text());
+		assertEquals(86, db.getBalance("1", "TRT"));
+		now += 60_000;
+		active = List.of("2");
+		handle("rain 15 TRT");
+		assertEquals("<@1> made rain **15 TRT** for the member listed below (active in the past 100 messages)",
+				reply.here.get(1).text());
+	}
+
 	@Test
 	void explainsWrongRain() throws Exception {
 		assertTrue(handle("rain 100").contains("invalid rain command"));
